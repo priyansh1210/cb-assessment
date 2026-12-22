@@ -35,7 +35,7 @@ function useApi(url) {
     setState((old) => ({ ...old, error: undefined, url: undefined }));
     setAttempt((n) => n + 1);
   };
-  return { data: state.data, shown: state.shown, error: state.url === url ? state.error : undefined, loading: state.url !== url, retry };
+  return { data: state.data, shown: state.shown, error: state.url === url ? state.error : undefined, loading: state.url !== url || !(state.data || state.error), retry };
 }
 
 // Runs an action that needs a session. If there is none, or it has expired, it asks for the password and carries on.
@@ -45,7 +45,13 @@ function useSession() {
   const waiting = useRef(null);
   useEffect(() => {
     // Without an answer the extras stay hidden and the public dashboard still works.
-    request("/api/session").then((r) => r.json()).then(setSession).catch(() => {});
+    let timer;
+    const load = (retries) =>
+      request("/api/session").then((r) => r.json()).then(setSession).catch(() => {
+        if (retries) timer = setTimeout(load, 2000, retries - 1);
+      });
+    load(2);
+    return () => clearTimeout(timer);
   }, []);
 
   const ask = (action) => {
@@ -131,6 +137,11 @@ export default function App() {
     if (ready) document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
   }, [ready]);
   const session = useSession();
+  // The button that was pressed disappears, so the keyboard position moves to the first filter.
+  const clear = () => {
+    setFilters(NO_FILTERS);
+    document.querySelector(".filters select")?.focus();
+  };
   // Selecting the only active value again removes the filter.
   const select = (key) => (name) =>
     setFilters({ ...filters, [key]: filters[key].length === 1 && filters[key][0] === name ? [] : [name] });
@@ -146,7 +157,7 @@ export default function App() {
           </nav>
           <div className="actions">
             {session.signed_in && <button type="button" className="quiet" onClick={session.signOut}>{session.sign_out_failed ? "Sign out failed, try again" : "Sign out"}</button>}
-            {session.sign_in_enabled && <ExportButton query={query} withSession={session.withSession} />}
+            {session.sign_in_enabled && <ExportButton key={query} query={query} withSession={session.withSession} />}
           </div>
         </div>
       </header>
@@ -165,14 +176,14 @@ export default function App() {
         <Tomato />
         <Burger />
       </section>
-      {meta.data && <Filters filters={filters} meta={meta.data} onChange={setFilters} />}
+      {meta.data && <Filters filters={filters} meta={meta.data} onChange={setFilters} onClear={clear} />}
       <main aria-busy={sales.loading}>
         {failed ? (
           <div className="message" role="alert">
             <h2>The sales data could not be loaded</h2>
             <p>{failed.error.message}</p>
             <button type="button" className="button" onClick={failed.retry}>Try again</button>
-            {query && <button type="button" className="quiet" onClick={() => setFilters(NO_FILTERS)}>Clear filters</button>}
+            {query && <button type="button" className="quiet" onClick={clear}>Clear filters</button>}
           </div>
         ) : !ready ? (
           <div className="message" role="status">
@@ -183,14 +194,14 @@ export default function App() {
           <div className="message" role="status">
             <h2>No sales match these filters</h2>
             <p>Some combinations never happen, such as Dine-In orders paid with SwiggyPay.</p>
-            <button type="button" className="button" onClick={() => setFilters(NO_FILTERS)}>Clear filters</button>
+            <button type="button" className="button" onClick={clear}>Clear filters</button>
           </div>
         ) : (
           <div className={sales.loading ? "report stale" : "report"}>
             <Shown value={sales.shown}>
             <Report data={data} meta={meta.data} partial={filters.category.length + filters.item.length > 0} onSelect={select}>
               {session.ai_enabled && session.sign_in_enabled && (
-                <AskAI key={query} query={query} withSession={session.withSession} />
+                <AskAI key={query} query={query} signedIn={session.signed_in} withSession={session.withSession} />
               )}
             </Report>
             </Shown>

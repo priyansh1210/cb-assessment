@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { DIMENSIONS, NO_FILTERS, addDays, toQuery } from "./data.js";
+import { DIMENSIONS, addDays, toQuery } from "./data.js";
 
 const PRESETS = [7, 30, 90];
 
-export default function Filters({ filters, meta, onChange }) {
+export default function Filters({ filters, meta, onChange, onClear }) {
   const start = filters.start || meta.start;
   const end = filters.end || meta.end;
   const set = (change) => onChange({ ...filters, ...change });
@@ -38,8 +38,9 @@ export default function Filters({ filters, meta, onChange }) {
           </option>
         </select>
       </label>
-      <DateField label="From" value={start} min={meta.start} max={end} onCommit={(day) => setDates(day, end)} />
-      <DateField label="To" value={end} min={start} max={meta.end} onCommit={(day) => setDates(start, day)} />
+      {/* A date past the other end moves that end, so a later or earlier period can be picked in any order. */}
+      <DateField label="From" value={start} min={meta.start} max={meta.end} onCommit={(day) => setDates(day, day > end ? meta.end : end)} />
+      <DateField label="To" value={end} min={meta.start} max={meta.end} onCommit={(day) => setDates(day < start ? meta.start : start, day)} />
       {Object.entries(DIMENSIONS).map(([key, label]) => (
         <MultiSelect
           key={key}
@@ -50,7 +51,7 @@ export default function Filters({ filters, meta, onChange }) {
         />
       ))}
       {toQuery(filters) && (
-        <button type="button" className="quiet" onClick={() => onChange(NO_FILTERS)}>
+        <button type="button" className="quiet" onClick={onClear}>
           Clear filters
         </button>
       )}
@@ -84,7 +85,9 @@ function DateField({ label, value, min, max, onCommit }) {
 function MultiSelect({ label, options, chosen, onChange }) {
   const box = useRef(null);
   const [search, setSearch] = useState("");
-  const shown = options.filter((option) => option.toLowerCase().includes(search.trim().toLowerCase()));
+  // A link can hold a value that no longer exists. Listing it lets the reader untick it.
+  const all = [...options, ...chosen.filter((value) => !options.includes(value))];
+  const shown = all.filter((option) => option.toLowerCase().includes(search.trim().toLowerCase()));
   useEffect(() => {
     const close = (e) => {
       const escaped = e.type === "keydown" && e.key === "Escape" && box.current.open;

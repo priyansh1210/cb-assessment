@@ -102,6 +102,53 @@ const checks = {
     assert.ok(page.url().endsWith("?payment=Dineout#outlets"), page.url());
   },
 
+  "sign-in features appear even if the first check fails": async (page) => {
+    let calls = 0;
+    await page.route("**/api/session", (route) => (calls++ ? route.fulfill({ json: { signed_in: false, sign_in_enabled: true, ai_enabled: true } }) : route.abort()));
+    await open(page);
+    await page.getByRole("button", { name: "Export CSV" }).waitFor();
+    await page.getByRole("button", { name: "Ask AI for suggestions" }).waitFor();
+  },
+
+  "links with an unknown or late value still work": async (page) => {
+    await open(page, "/?outlet=Koramangala&outlet=Closed+Shop");
+    await tick(page, "Outlet", "Closed Shop");
+    assert.equal(query(page), "?outlet=Koramangala");
+    await open(page, "/?start=2027-01-01");
+    await page.getByText("No sales match these filters").waitFor();
+  },
+
+  "clearing the filters keeps the keyboard position": async (page) => {
+    for (const path of ["/?outlet=Koramangala", "/?outlet=Nowhere"]) {
+      await open(page, path);
+      await page.getByRole("button", { name: "Clear filters" }).last().press("Enter");
+      await settled(page);
+      assert.equal(await page.getByLabel("Period").evaluate((e) => e === document.activeElement), true, path);
+    }
+  },
+
+  "a page that is still loading says so": async (page) => {
+    let answer;
+    await page.route("**/api/dashboard*", async (route) => { await new Promise((go) => (answer = go)); await route.continue(); });
+    await page.goto(BASE);
+    await page.getByText("Loading sales data").waitFor();
+    assert.equal(await page.locator("main").getAttribute("aria-busy"), "true");
+    answer();
+    await settled(page);
+  },
+
+  "a new order type gets a visible colour": async (page) => {
+    await page.route("**/api/dashboard*", async (route) => {
+      const json = await (await route.fetch()).json();
+      json.order_types.push({ ...json.order_types[0], name: "Drive-through" });
+      await route.fulfill({ json });
+    });
+    await open(page);
+    const fills = await page.locator(".donut .recharts-pie-sector path").evaluateAll((all) => all.map((e) => getComputedStyle(e).fill));
+    assert.equal(new Set(fills).size, 4);
+    assert.ok(!fills.includes("rgb(0, 0, 0)"), fills.join());
+  },
+
   "a failed sign-out is reported and can be repeated": async (page) => {
     let online = false;
     await page.route("**/api/session", (route) => {
@@ -121,6 +168,8 @@ const checks = {
       // The charts need a moment to follow a new window size.
       await page.waitForFunction((w) => document.documentElement.scrollWidth <= w, width);
     }
+    await page.getByLabel("Period").selectOption("7");
+    await page.getByRole("button", { name: "Export CSV" }).waitFor();
     online = true;
     await retry.click();
     await page.getByRole("button", { name: "Sign out" }).waitFor({ state: "detached" });
@@ -159,6 +208,14 @@ const checks = {
       assert.equal(await page.getByLabel("To", { exact: true }).inputValue(), "2026-06-16");
     }
     assert.equal(query(page), "?start=2026-06-16");
+    // A date on the wrong side of the other one moves that one, instead of being refused.
+    await open(page, "/?start=2025-07-01&end=2025-07-31");
+    await page.getByLabel("From", { exact: true }).fill("2026-01-01");
+    await settled(page);
+    assert.equal(query(page), "?start=2026-01-01");
+    await page.getByLabel("To", { exact: true }).fill("2025-12-31");
+    await settled(page);
+    assert.equal(query(page), "?end=2025-12-31");
     await page.getByLabel("Period").selectOption("all");
     await settled(page);
     assert.equal(query(page), "");
@@ -234,7 +291,7 @@ const checks = {
   "AI suggestions belong to one view, and failures are explained": async (page) => {
     // The AI and the session are replaced here, so this check is free and works everywhere.
     let answer = { status: 502, json: { detail: "The AI service could not be reached. Please try again later." } };
-    await page.route("**/api/session", (route) => route.fulfill({ json: { signed_in: true, sign_in_enabled: true, ai_enabled: true } }));
+    await page.route("**/api/session", (route) => route.fulfill(route.request().method() === "GET" ? { json: { signed_in: true, sign_in_enabled: true, ai_enabled: true } } : { status: 204 }));
     await page.route("**/api/insights*", (route) => route.fulfill(answer));
     await open(page);
     const ask = page.getByRole("button", { name: "Ask AI for suggestions" });
@@ -250,6 +307,9 @@ const checks = {
     assert.equal(await page.getByText("Finding 1").count(), 0);
     await page.getByLabel("Period").selectOption("all");
     await page.getByText("Finding 1").waitFor();
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await ask.waitFor();
+    assert.equal(await page.getByText("Finding 1").count(), 0);
   },
 
   "the export contains the filtered rows": PASSWORD && (async (page) => {

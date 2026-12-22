@@ -4,7 +4,7 @@ import { request } from "./api.js";
 const answers = new Map();
 
 // Mounted with the query as its key, so an answer can never appear beside figures it does not describe.
-export default function AskAI({ query, withSession }) {
+export default function AskAI({ query, signedIn, withSession }) {
   const [state, setState] = useState({ insights: answers.get(query) });
   const abort = useRef(null);
   useEffect(() => () => abort.current?.abort(), []);
@@ -31,7 +31,7 @@ export default function AskAI({ query, withSession }) {
 
   return (
     <div className="ai" aria-live="polite">
-      {state.insights ? (
+      {signedIn && state.insights ? (
         <>
           <h3>Suggestions from AI</h3>
           <ol>
