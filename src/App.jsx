@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import AskClaude from "./AskClaude.jsx";
+import AskAI from "./AskAI.jsx";
 import Filters from "./Filters.jsx";
 import SignIn from "./SignIn.jsx";
 import { Burger, Clock, Fries, Pin, Tomato, Trail } from "./Stickers.jsx";
@@ -190,7 +190,7 @@ export default function App() {
             <Shown value={sales.shown}>
             <Report data={data} meta={meta.data} partial={filters.category.length + filters.item.length > 0} onSelect={select}>
               {session.ai_enabled && session.sign_in_enabled && (
-                <AskClaude key={query} query={query} withSession={session.withSession} />
+                <AskAI key={query} query={query} withSession={session.withSession} />
               )}
             </Report>
             </Shown>

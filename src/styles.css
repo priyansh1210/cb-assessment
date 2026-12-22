@@ -139,11 +139,11 @@ button, select, input, summary { font: inherit; color: inherit; }
 .note h2 .script { color: var(--series-1); font-size: 1.25em; }
 .note ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 6px 36px; margin-top: 10px; padding-left: 20px; font-size: 17px; }
 .note li::marker { color: var(--series-1); }
-.claude { margin-top: 18px; padding-top: 18px; border-top: 2px dashed var(--axis); }
-.claude ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px 36px; margin: 10px 0 12px; padding-left: 20px; }
-.claude li p { margin-top: 4px; }
-.claude em { font-style: normal; color: var(--ink-2); }
-.claude .error { margin-top: 8px; }
+.ai { margin-top: 18px; padding-top: 18px; border-top: 2px dashed var(--axis); }
+.ai ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px 36px; margin: 10px 0 12px; padding-left: 20px; }
+.ai li p { margin-top: 4px; }
+.ai em { font-style: normal; color: var(--ink-2); }
+.ai .error { margin-top: 8px; }
 
 .heading { display: flex; align-items: center; gap: 28px; margin-top: 34px; }
 .heading h2 { flex: none; font-size: clamp(32px, 4.6vw, 54px); font-weight: 500; line-height: 0.98; text-transform: uppercase; }
@@ -258,9 +258,9 @@ dialog footer { display: flex; justify-content: end; gap: 8px; }
 
   .filters details[open] fieldset, .tip { animation: pop 0.25s ease-out; }
   dialog[open] { animation: pinned 0.4s var(--spring); }
-  .claude li { animation: pop 0.45s var(--spring) backwards; }
-  .claude li:nth-child(2) { animation-delay: 0.1s; }
-  .claude li:nth-child(3) { animation-delay: 0.2s; }
+  .ai li { animation: pop 0.45s var(--spring) backwards; }
+  .ai li:nth-child(2) { animation-delay: 0.1s; }
+  .ai li:nth-child(3) { animation-delay: 0.2s; }
 
   /* Tied to the scroll position. Browsers without support simply show the finished trail. */
   @supports (animation-timeline: view()) {

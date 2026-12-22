@@ -16,9 +16,10 @@ from pathlib import Path
 from typing import Annotated
 
 import duckdb
+import httpx2
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from starlette.background import BackgroundTask
 
 DB = Path(__file__).resolve().parent.parent / "data" / "sales.duckdb"
@@ -154,7 +155,7 @@ class Credentials(BaseModel):
 @app.get("/api/session")
 def session(request: Request, response: Response) -> dict:
     response.headers.update(PRIVATE)
-    return {"signed_in": signed_in(request), "sign_in_enabled": auth_ready(), "ai_enabled": bool(os.getenv("ANTHROPIC_API_KEY"))}
+    return {"signed_in": signed_in(request), "sign_in_enabled": auth_ready(), "ai_enabled": bool(os.getenv("GROQ_API_KEY"))}
 
 
 # shortcut: attempts are not rate limited, which needs shared storage; until then the password must be long.
@@ -184,12 +185,14 @@ def sign_out(response: Response) -> None:
 
 
 class Insight(BaseModel):
+    model_config = ConfigDict(extra="forbid")  # Groq's strict mode requires closed objects.
     title: str = Field(description="The finding in at most 8 words")
     detail: str = Field(description="One or two sentences with the figures behind it")
     action: str = Field(description="One concrete step the owner could take")
 
 
 class Insights(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     insights: list[Insight]
 
 
@@ -243,42 +246,51 @@ def summary_for_ai(f: Filters) -> dict:
 
 
 @lru_cache(maxsize=256)
-def ask_claude(summary: str) -> list[dict]:
-    """Cached by its input, so the same view is paid for once per server. Failures are not cached."""
-    import anthropic  # Slow to import, so only the requests that need it wait for it.
-
+def ask_ai(summary: str) -> list[dict]:
+    """Cached by its input, so the same view uses the free daily quota once per server. Failures are not cached."""
     try:
-        reply = anthropic.Anthropic(timeout=50, max_retries=0).beta.messages.parse(
-            model="claude-opus-5-6",
-            max_tokens=8000,
-            output_config={"effort": "low"},
-            system=AI_PROMPT,
-            messages=[{"role": "user", "content": summary}],
-            output_format=Insights,
-            # If a safety check declines the request by mistake, the API retries it on another model.
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
+        response = httpx2.post(
+            "https://api.groq.com/openai/v1/chat/completions",
+            headers={"Authorization": f"Bearer {os.environ['GROQ_API_KEY']}"},
+            json={
+                "model": "openai/gpt-oss-120b",
+                "reasoning_effort": "low",
+                # The free plan allows 8,000 tokens a minute, and the question takes about 3,000 of them.
+                "max_completion_tokens": 3000,
+                "messages": [{"role": "system", "content": AI_PROMPT}, {"role": "user", "content": summary}],
+                "response_format": {
+                    "type": "json_schema",
+                    "json_schema": {"name": "insights", "strict": True, "schema": Insights.model_json_schema()},
+                },
+            },
+            timeout=50,
         )
-    except anthropic.RateLimitError as error:
-        logging.warning("Claude rate limit: %s", error)
-        raise HTTPException(503, "Claude is busy. Please try again in a minute.")
-    except (anthropic.APIError, ValueError) as error:  # ValueError: the reply was not valid JSON
-        logging.error("Claude request failed: %s: %s", type(error).__name__, error)
-        raise HTTPException(502, "Claude could not be reached. Please try again later.")
-    if reply.stop_reason != "end_turn" or not reply.parsed_output or not reply.parsed_output.insights:
-        logging.error("Claude gave no usable answer: %s", reply.stop_reason)
-        raise HTTPException(502, "Claude did not return a usable answer. Please try again.")
-    return [insight.model_dump() for insight in reply.parsed_output.insights]
+        response.raise_for_status()
+        insights = Insights.model_validate_json(response.json()["choices"][0]["message"]["content"]).insights
+    except httpx2.HTTPStatusError as error:
+        logging.error("AI request refused: %s %s", error.response.status_code, error.response.text[:500])
+        if error.response.status_code == 429:
+            raise HTTPException(503, "The AI service is busy or has reached its free limit. Please try again later.")
+        raise HTTPException(502, "The AI service could not answer. Please try again later.")
+    except httpx2.HTTPError as error:
+        logging.error("AI service not reached: %s: %s", type(error).__name__, error)
+        raise HTTPException(502, "The AI service could not be reached. Please try again later.")
+    except (ValueError, LookupError, TypeError) as error:  # cut-off JSON, or a reply in another shape
+        logging.error("AI reply not usable: %s: %s", type(error).__name__, error)
+        raise HTTPException(502, "The AI did not return a usable answer. Please try again.")
+    if not insights:
+        raise HTTPException(502, "The AI did not return a usable answer. Please try again.")
+    return [insight.model_dump() for insight in insights]
 
 
 @app.post("/api/insights", dependencies=[Depends(require_sign_in)])
 def ai_insights(response: Response, f: Annotated[Filters, Depends()]) -> dict:
     response.headers.update(PRIVATE)
-    if not os.getenv("ANTHROPIC_API_KEY"):
+    if not os.getenv("GROQ_API_KEY"):
         raise HTTPException(503, "AI insights are not set up on this server.")
     if not f.totals()["line_items"]:
         raise HTTPException(422, "No sales match these filters.")
-    return {"insights": ask_claude(json.dumps(summary_for_ai(f)))}
+    return {"insights": ask_ai(json.dumps(summary_for_ai(f)))}
 
 
 @app.get("/api/export.csv", dependencies=[Depends(require_sign_in)])

@@ -4,7 +4,7 @@ import { request } from "./api.js";
 const answers = new Map();
 
 // Mounted with the query as its key, so an answer can never appear beside figures it does not describe.
-export default function AskClaude({ query, withSession }) {
+export default function AskAI({ query, withSession }) {
   const [state, setState] = useState({ insights: answers.get(query) });
   const abort = useRef(null);
   useEffect(() => () => abort.current?.abort(), []);
@@ -30,10 +30,10 @@ export default function AskClaude({ query, withSession }) {
     });
 
   return (
-    <div className="claude" aria-live="polite">
+    <div className="ai" aria-live="polite">
       {state.insights ? (
         <>
-          <h3>Suggestions from Claude</h3>
+          <h3>Suggestions from AI</h3>
           <ol>
             {state.insights.map((insight) => (
               <li key={insight.title}>
@@ -50,7 +50,7 @@ export default function AskClaude({ query, withSession }) {
       ) : (
         <>
           <button type="button" className="button" disabled={state.busy} onClick={ask}>
-            {state.busy ? "Claude is reading the figures…" : "Ask Claude for suggestions"}
+            {state.busy ? "AI is reading the figures…" : "Ask AI for suggestions"}
           </button>
           {state.error && <p className="error">{state.error}</p>}
         </>

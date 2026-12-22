@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from api.index import app, db
 
 # The export needs a session, so most tests use a signed-in client.
-os.environ.update(DASHBOARD_PASSWORD="correct horse battery", SESSION_SECRET="s" * 32, ANTHROPIC_API_KEY="test-key")
+os.environ.update(DASHBOARD_PASSWORD="correct horse battery", SESSION_SECRET="s" * 32, GROQ_API_KEY="test-key")
 client = TestClient(app)
 assert client.post("/api/session", json={"password": "correct horse battery"}).status_code == 204
 SALES = db.execute(

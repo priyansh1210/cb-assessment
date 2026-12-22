@@ -12,7 +12,7 @@ A web dashboard over one year of restaurant sales: 300,000 line items, 110,478 o
 - **Charts:** revenue trend, orders by hour, and revenue by outlet, category, item, order type and payment. Every chart can be shown as a table.
 - **Filters:** dates, outlet, category, item (searchable), order type and payment. They combine, a click on a bar or slice sets them, and they are stored in the URL, so any view can be shared as a link.
 - **CSV export** of the filtered rows, after signing in.
-- **AI suggestions:** after signing in, Claude reads the totals on screen and proposes three findings with next steps.
+- **AI suggestions:** after signing in, an AI model reads the totals on screen and proposes three findings with next steps.
 - Works on phones, in dark mode and with a keyboard. Animations are switched off for people whose device asks for reduced motion.
 
 ## Architecture
@@ -21,7 +21,7 @@ A web dashboard over one year of restaurant sales: 300,000 line items, 110,478 o
 flowchart LR
   X[data.xlsx] -->|scripts/build_db.py<br>checks and converts, run once| D[(sales.duckdb<br>4.5 MB, read-only)]
   D --> A[FastAPI on Vercel<br>api/index.py]
-  A -->|totals only, on request| C[Claude API]
+  A -->|totals only, on request| C[Groq AI API]
   A --> E[Vercel CDN cache] --> R[React + Recharts]
 ```
 
@@ -59,6 +59,7 @@ The finished API answers in about 130 ms without filters and 70 to 95 ms with th
 | Public dashboard, sign-in for export and AI | Anyone can review it without an account, and strangers cannot run up AI costs | One shared password, no individual accounts. The database file is in this public repository, so here the export sign-in shows the pattern rather than hiding the data. With private data, the file would live in private storage |
 | Signed cookie instead of stored sessions | No session database | A single session cannot be revoked. Changing `SESSION_SECRET` ends all of them |
 | Sign-in attempts are not rate limited | No shared storage needed | The password must be long and random |
+| AI runs on Groq's free plan (GPT-OSS 120B) | No cost, and the answer format is enforced | 100 requests a day. The same view is only asked once per server, and the page says so when the limit is reached |
 | AI gets totals, never rows or typed text | Low cost, private, and a crafted link cannot inject instructions | It can only comment on what the totals show |
 
 ## Assumptions about the data
@@ -122,7 +123,7 @@ npm run test:e2e                 # real browser, needs Google Chrome
 ## Deploy
 
 1. Import the repository in [Vercel](https://vercel.com/new). `vercel.json` already contains the settings.
-2. Add `DASHBOARD_PASSWORD`, `SESSION_SECRET` and, for AI, `ANTHROPIC_API_KEY` as environment variables.
+2. Add `DASHBOARD_PASSWORD`, `SESSION_SECRET` and, for AI, `GROQ_API_KEY` ([free key](https://console.groq.com/keys)) as environment variables.
 3. In the GitHub repository, set the Actions variable `LIVE_URL` to the site's address to test it after each deployment.
 
 Every push to `main` is then deployed and checked automatically.

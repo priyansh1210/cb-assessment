@@ -30,7 +30,7 @@ export default function SignIn({ onDone, onClose }) {
     <dialog ref={dialog} onClose={onClose} aria-labelledby="sign-in-title">
       <form onSubmit={submit}>
         <h2 id="sign-in-title">Sign in</h2>
-        <p>The dashboard is open to everyone. Exporting the raw data and asking Claude need a password.</p>
+        <p>The dashboard is open to everyone. Exporting the raw data and asking the AI need a password.</p>
         {/* Tells password managers which account this is. */}
         <input type="text" name="username" autoComplete="username" defaultValue="Burger Town" hidden readOnly />
         <label>

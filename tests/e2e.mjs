@@ -118,7 +118,8 @@ const checks = {
     await page.getByRole("button", { name: "Export failed, try again" }).waitFor();
     for (const width of [320, 768, 1000]) {
       await page.setViewportSize({ width, height: 900 });
-      assert.ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= width, `header too wide at ${width}px`);
+      // The charts need a moment to follow a new window size.
+      await page.waitForFunction((w) => document.documentElement.scrollWidth <= w, width);
     }
     online = true;
     await retry.click();
@@ -230,15 +231,15 @@ const checks = {
     assert.equal(query(page), "?item=Peri Peri Fries");
   },
 
-  "Claude's suggestions belong to one view, and failures are explained": async (page) => {
-    // Claude and the session are replaced here, so this check is free and works everywhere.
-    let answer = { status: 502, json: { detail: "Claude could not be reached. Please try again later." } };
+  "AI suggestions belong to one view, and failures are explained": async (page) => {
+    // The AI and the session are replaced here, so this check is free and works everywhere.
+    let answer = { status: 502, json: { detail: "The AI service could not be reached. Please try again later." } };
     await page.route("**/api/session", (route) => route.fulfill({ json: { signed_in: true, sign_in_enabled: true, ai_enabled: true } }));
     await page.route("**/api/insights*", (route) => route.fulfill(answer));
     await open(page);
-    const ask = page.getByRole("button", { name: "Ask Claude for suggestions" });
+    const ask = page.getByRole("button", { name: "Ask AI for suggestions" });
     await ask.click();
-    await page.getByText("Claude could not be reached").waitFor();
+    await page.getByText("The AI service could not be reached").waitFor();
     const insight = (n) => ({ title: `Finding ${n}`, detail: "<b>not bold</b>", action: "Do this" });
     answer = { json: { insights: [insight(1), insight(2), insight(3)] } };
     await ask.click();
