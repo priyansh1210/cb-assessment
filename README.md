@@ -271,4 +271,4 @@ Individual accounts with roles, rate limiting on sign-in, scheduled data imports
 
 ---
 
-<sub>Built with the help of AI coding tools. The drawings are original. Fonts: Gabarito (OFL 1.1) and Yellowtail (Apache 2.0).</sub>
+<sub>The drawings are original. Fonts: Gabarito (OFL 1.1) and Yellowtail (Apache 2.0).</sub>
