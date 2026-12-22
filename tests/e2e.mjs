@@ -137,6 +137,16 @@ const checks = {
     await settled(page);
   },
 
+  "the page fits small phones before its fonts arrive": async (page) => {
+    await page.route(/woff2/, (route) => route.abort());
+    await open(page);
+    for (const width of [320, 360]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.waitForTimeout(300);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    }
+  },
+
   "a new order type gets a visible colour": async (page) => {
     await page.route("**/api/dashboard*", async (route) => {
       const json = await (await route.fetch()).json();

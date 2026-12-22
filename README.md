@@ -6,7 +6,9 @@
 
 [![Tests](https://github.com/priyansh1210/cb-assessment/actions/workflows/test.yml/badge.svg)](https://github.com/priyansh1210/cb-assessment/actions/workflows/test.yml) ![React 19](https://img.shields.io/badge/React-19-265238) ![FastAPI](https://img.shields.io/badge/FastAPI-Python-265238) ![DuckDB](https://img.shields.io/badge/DuckDB-4.5_MB-e8a200) ![Vercel](https://img.shields.io/badge/Hosting-Vercel-d01b28)
 
-**Live app:** _link added after the first deployment_
+### 🚀 [Open the live dashboard](https://cb-assessment-three.vercel.app/)
+
+https://cb-assessment-three.vercel.app/
 
 [Try it](#try-it) · [Features](#features) · [Screenshots](#screenshots) · [How it works](#how-it-works) · [Why DuckDB](#why-a-database-and-why-duckdb) · [Trade-offs](#trade-offs) · [Run it](#run-it-locally) · [Tests](#tests) · [Deploy](#deploy)
 
@@ -16,7 +18,7 @@
 
 ## Try it
 
-The dashboard is open to everyone. Only **Export CSV** and **Ask AI for suggestions** ask for a password:
+Open the [live dashboard](https://cb-assessment-three.vercel.app/). It is open to everyone. Only **Export CSV** and **Ask AI for suggestions** ask for a password:
 
 > **Reviewer password:** `admin123`
 
@@ -207,7 +209,7 @@ The instructions tell the model not to calculate, not to guess about profit or c
 | `POST /api/insights` | Three AI suggestions | **Yes** |
 | `GET /api/export.csv` | The filtered rows | **Yes** |
 
-The filters are the same everywhere, for example `/api/dashboard?start=2026-05-01&outlet=Koramangala&category=Combos`. Interactive documentation is at `/api/docs`.
+The filters are the same everywhere, for example `/api/dashboard?start=2026-05-01&outlet=Koramangala&category=Combos`. Interactive documentation is at [/api/docs](https://cb-assessment-three.vercel.app/api/docs).
 
 ## Trade-offs
 
@@ -268,7 +270,9 @@ The API documentation is at `http://localhost:8000/api/docs`.
 
 ## Tests
 
-127 automated tests: 92 for the data and API, 8 for the calculations in the browser, and 27 in a real browser.
+[![Tests](https://github.com/priyansh1210/cb-assessment/actions/workflows/test.yml/badge.svg)](https://github.com/priyansh1210/cb-assessment/actions/workflows/test.yml)
+
+128 automated tests run on every push: 92 for the data and API, 8 for the calculations in the browser, and 28 in a real browser.
 
 ```bash
 python -m pytest                 # data checks, API, sign-in, AI error handling

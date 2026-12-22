@@ -219,8 +219,9 @@ dialog footer { display: flex; justify-content: end; gap: 8px; }
   .paper { padding: 20px 16px; }
   .heading { justify-content: space-between; gap: 12px; }
   .trail { display: none; }
-  .heading h2 { font-size: min(8.2vw, 48px); }
-  .heading .sticker { width: 62px; }
+  /* May wrap: the stand-in font shown before ours arrives is wider. */
+  .heading h2 { flex: 0 1 auto; font-size: min(8.2vw, 48px); }
+  .heading .sticker { flex: none; width: 62px; }
   .card { padding: 16px 14px; }
 }
 
