@@ -2,19 +2,21 @@ import { useEffect, useRef, useState } from "react";
 import AskClaude from "./AskClaude.jsx";
 import Filters from "./Filters.jsx";
 import SignIn from "./SignIn.jsx";
+import { Burger, Clock, Fries, Pin, Tomato, Trail } from "./Stickers.jsx";
 import { request } from "./api.js";
 import { Hours, OrderTypes, Ranking, Trend } from "./charts.jsx";
 import { NO_FILTERS, change, compactMoney, count, daysBetween, formatDate, insights, money, parseFilters, toQuery } from "./data.js";
+import { Count, Shown, useSeen } from "./motion.js";
 
 const cache = new Map();
 
 // Keeps the previous result while the next one loads, so the page dims instead of jumping.
 function useApi(url) {
-  const [state, setState] = useState({ data: cache.get(url), url });
+  const [state, setState] = useState({ data: cache.get(url), url, shown: url });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (cache.has(url)) {
-      setState({ data: cache.get(url), url });
+      setState({ data: cache.get(url), url, shown: url });
       return;
     }
     const abort = new AbortController();
@@ -22,7 +24,7 @@ function useApi(url) {
       .then(async (response) => {
         const data = await response.json();
         cache.set(url, data);
-        setState({ data, url });
+        setState({ data, url, shown: url });
       })
       .catch((error) => {
         if (!abort.signal.aborted) setState((old) => ({ ...old, error, url }));
@@ -33,7 +35,7 @@ function useApi(url) {
     setState((old) => ({ ...old, error: undefined, url: undefined }));
     setAttempt((n) => n + 1);
   };
-  return { data: state.data, error: state.url === url ? state.error : undefined, loading: state.url !== url, retry };
+  return { data: state.data, shown: state.shown, error: state.url === url ? state.error : undefined, loading: state.url !== url, retry };
 }
 
 // Runs an action that needs a session. If there is none, or it has expired, it asks for the password and carries on.
@@ -123,19 +125,34 @@ export default function App() {
   return (
     <>
       <header className="top">
-        <div>
-          <h1>Burger Town sales</h1>
-          {meta.data && (
-            <p>
-              {formatDate(meta.data.start)} to {formatDate(meta.data.end)}, {meta.data.options.outlet.length} outlets
-            </p>
-          )}
-        </div>
-        <div className="actions">
-          {session.signed_in && <button type="button" className="quiet" onClick={session.signOut}>Sign out</button>}
-          {session.sign_in_enabled && <ExportButton query={query} withSession={session.withSession} />}
+        <div className="bar">
+          <span className="wordmark">Burger <b>Town</b></span>
+          <nav aria-label="Sections">
+            <a href="#trends">Trends</a>
+            <a href="#outlets">Outlets</a>
+            <a href="#menu">Menu</a>
+          </nav>
+          <div className="actions">
+            {session.signed_in && <button type="button" className="quiet" onClick={session.signOut}>Sign out</button>}
+            {session.sign_in_enabled && <ExportButton query={query} withSession={session.withSession} />}
+          </div>
         </div>
       </header>
+      <section className="hero" aria-label="Introduction">
+        <div>
+          <h1>
+            <span className="sr-only">Burger Town sales: </span>
+            <span className="lead">Every order</span> <span className="script">counts</span>
+          </h1>
+          <p>
+            {meta.data
+              ? `Sales from ${meta.data.options.outlet.length} outlets, ${formatDate(meta.data.start)} to ${formatDate(meta.data.end)}`
+              : "Sales dashboard"}
+          </p>
+        </div>
+        <Tomato />
+        <Burger />
+      </section>
       {meta.data && <Filters filters={filters} meta={meta.data} onChange={setFilters} />}
       <main aria-busy={sales.loading}>
         {failed ? (
@@ -146,7 +163,10 @@ export default function App() {
             {query && <button type="button" className="quiet" onClick={() => setFilters(NO_FILTERS)}>Clear filters</button>}
           </div>
         ) : !data || !meta.data ? (
-          <p className="message" role="status">Loading sales data…</p>
+          <div className="message" role="status">
+            <Burger className="stacking" />
+            <p>Loading sales data…</p>
+          </div>
         ) : data.totals.line_items === 0 ? (
           <div className="message" role="status">
             <h2>No sales match these filters</h2>
@@ -155,11 +175,13 @@ export default function App() {
           </div>
         ) : (
           <div className={sales.loading ? "report stale" : "report"}>
+            <Shown value={sales.shown}>
             <Report data={data} meta={meta.data} partial={filters.category.length + filters.item.length > 0} onSelect={select}>
               {session.ai_enabled && session.sign_in_enabled && (
                 <AskClaude key={query} query={query} withSession={session.withSession} />
               )}
             </Report>
+            </Shown>
           </div>
         )}
       </main>
@@ -172,37 +194,54 @@ function Report({ data, meta, partial, onSelect, children }) {
   const { totals, previous } = data;
   const days = daysBetween(data.start, data.end);
   const perOrder = (t, key) => (t?.orders ? t[key] / t.orders : 0);
+  const whole = (n) => count(Math.round(n));
+  // Label, value, value one period earlier, how to write it, exact value for the tooltip.
   const tiles = [
-    ["Revenue", compactMoney(totals.revenue), totals.revenue, previous?.revenue, money(totals.revenue)],
-    ["Orders", count(totals.orders), totals.orders, previous?.orders],
-    [partial ? "Selected items per order" : "Average order value", money(perOrder(totals, "revenue")), perOrder(totals, "revenue"), perOrder(previous, "revenue")],
-    ["Units per order", perOrder(totals, "units").toFixed(2), perOrder(totals, "units"), perOrder(previous, "units")],
-    ["Records (line items)", count(totals.line_items)],
+    ["Revenue", totals.revenue, previous?.revenue, compactMoney, money(totals.revenue)],
+    ["Orders", totals.orders, previous?.orders, whole],
+    [partial ? "Selected items per order" : "Average order value", perOrder(totals, "revenue"), perOrder(previous, "revenue"), money],
+    ["Units per order", perOrder(totals, "units"), perOrder(previous, "units"), (n) => n.toFixed(2)],
+    ["Records (line items)", totals.line_items, null, whole],
   ];
   const found = insights(data);
   return (
     <>
       <section className="tiles" aria-label="Key figures">
-        {tiles.map(([label, shown, now, before, exact]) => (
-          <Tile key={label} label={label} value={shown} exact={exact} delta={change(now, before)} days={days} />
+        <h2 className="sr-only">Key figures</h2>
+        {tiles.map(([label, now, before, format, exact]) => (
+          <Tile key={label} label={label} value={now} format={format} exact={exact} delta={change(now, before)} days={days} />
         ))}
       </section>
       {partial && (
         <p className="hint">With a category or item selected, all figures count only those items, not the rest of each order.</p>
       )}
       {(found.length > 0 || children) && (
-        <section className="card insights" aria-label="At a glance">
-          <h2>At a glance</h2>
-          {found.length > 0 && <ul>{found.map((text) => <li key={text}>{text}</li>)}</ul>}
-          {children}
+        <section className="note" aria-label="At a glance">
+          <div className="paper">
+            <h2>At a <span className="script">glance</span></h2>
+            {found.length > 0 && <ul>{found.map((text) => <li key={text}>{text}</li>)}</ul>}
+            {children}
+          </div>
         </section>
       )}
       <p className="hint">Select any bar or slice below to filter by it. Select it again to undo.</p>
+
+      <Heading id="trends" lead="When the" strong="kitchen gets" script="busy" sticker={<Clock />} />
       <div className="charts">
         <Trend daily={data.daily} />
         <Hours data={data.hourly} total={totals.revenue} />
-        <Ranking title="Outlets" note="Revenue by outlet" label="Outlet" data={data.outlets} total={totals.revenue} onSelect={onSelect("outlet")} />
-        <Ranking title="Categories" note="Revenue by menu category" label="Category" data={data.categories} total={totals.revenue} onSelect={onSelect("category")} />
+      </div>
+
+      <Heading id="outlets" lead="Where the" strong="orders come" script="from" sticker={<Pin />} />
+      <div className="charts thirds">
+        <Ranking title="Outlets" note="Revenue by outlet" label="Outlet" data={data.outlets} total={totals.revenue} rowHeight={40} labelWidth={96} onSelect={onSelect("outlet")} />
+        <OrderTypes data={data.order_types} total={totals.revenue} allTypes={meta.options.order_type} onSelect={onSelect("order_type")} />
+        <Ranking title="Payment" note="Revenue by payment method or channel" label="Payment" data={data.payments} total={totals.revenue} rowHeight={60} labelWidth={120} onSelect={onSelect("payment")} />
+      </div>
+
+      <Heading id="menu" lead="What people" strong="are really" script="eating" sticker={<Fries />} />
+      <div className="charts">
+        <Ranking title="Categories" note="Revenue by menu category" label="Category" data={data.categories} total={totals.revenue} rowHeight={48} onSelect={onSelect("category")} />
         <Ranking
           title="Top items"
           note={data.items.length > 10 ? `Top 10 of ${data.items.length} by revenue. The table lists all.` : "Revenue by item"}
@@ -213,26 +252,35 @@ function Report({ data, meta, partial, onSelect, children }) {
           labelWidth={150}
           onSelect={onSelect("item")}
         />
-        <div className="stack">
-          <OrderTypes data={data.order_types} total={totals.revenue} allTypes={meta.options.order_type} onSelect={onSelect("order_type")} />
-          <Ranking title="Payment" note="Revenue by payment method or channel" label="Payment" data={data.payments} total={totals.revenue} onSelect={onSelect("payment")} />
-        </div>
       </div>
     </>
+  );
+}
+
+function Heading({ id, lead, strong, script, sticker }) {
+  const [ref, seen] = useSeen();
+  return (
+    <div ref={ref} id={id} className={seen ? "heading seen" : "heading"}>
+      <h2>
+        <span>{lead}</span> <b>{strong}</b> <span className="script">{script}</span>
+      </h2>
+      <Trail />
+      {sticker}
+    </div>
   );
 }
 
 const ARROWS = { up: "▲", down: "▼", flat: "■" };
 const WORDS = { up: "Up", down: "Down", flat: "Unchanged," };
 
-function Tile({ label, value, exact, delta, days }) {
+function Tile({ label, value, format, exact, delta, days }) {
   return (
     <div className="card tile">
-      <h2>{label}</h2>
-      <strong title={exact}>{value}</strong>
+      <h3>{label}</h3>
+      <strong title={exact}><Count value={value} format={format} /></strong>
       {delta && (
         <p>
-          <span className={delta.direction}>
+          <span>
             <span aria-hidden="true">{ARROWS[delta.direction]}</span>
             <span className="sr-only">{WORDS[delta.direction]}</span> {delta.rounded}%
           </span>{" "}

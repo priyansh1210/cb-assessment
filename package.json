@@ -11,6 +11,8 @@
     "test:e2e": "node tests/e2e.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/gabarito": "^5.3.1",
+    "@fontsource/yellowtail": "^5.3.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "recharts": "^3.11.3"

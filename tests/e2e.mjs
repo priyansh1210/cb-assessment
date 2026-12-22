@@ -37,6 +37,49 @@ const checks = {
     assert.equal(query(page), "");
   },
 
+  "with animations on, every chart appears and every number ends exact": async (page) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await open(page);
+    const invisible = () => page.evaluate(() => [...document.querySelectorAll(".card, .heading h2 > *, .note")].filter((e) => getComputedStyle(e).opacity !== "1").length);
+    assert.ok((await invisible()) > 0, "charts further down should wait for the reader");
+    for (let i = 0; i < 12; i++) {
+      await page.mouse.wheel(0, 400);
+      await page.waitForTimeout(120);
+    }
+    await page.waitForTimeout(1500);
+    assert.equal(await invisible(), 0);
+    assert.equal(await page.locator(".rise:not(.seen)").count(), 0);
+    assert.deepEqual(await page.locator(".tile > strong").allInnerTexts(), ["₹6.95 Cr", "1,10,478", "₹629", "3.93", "3,00,000"]);
+    // Several quick changes in the middle of the counting must still end on the right numbers.
+    for (const days of ["7", "90", "30"]) await page.getByLabel("Period").selectOption(days);
+    await settled(page);
+    await page.waitForTimeout(1800);
+    const { totals } = await (await page.request.get(`${BASE}/api/dashboard?start=2026-05-18`)).json();
+    assert.equal(await tile(page, "Orders"), new Intl.NumberFormat("en-IN").format(totals.orders));
+    assert.equal(await tile(page, "Records"), new Intl.NumberFormat("en-IN").format(totals.line_items));
+  },
+
+  "with reduced motion, everything is visible and still": async (page) => {
+    await open(page);
+    assert.equal(await page.evaluate(() => [...document.querySelectorAll(".card, .heading h2 > *")].filter((e) => getComputedStyle(e).opacity !== "1").length), 0);
+    assert.equal(await page.evaluate(() => document.getAnimations().length), 0);
+  },
+
+  "the section links scroll to their section below the fixed header": async (page) => {
+    await open(page, "/?payment=Dineout");
+    for (const [name, id] of [["Menu", "menu"], ["Trends", "trends"], ["Outlets", "outlets"]]) {
+      await page.getByRole("navigation").getByRole("link", { name }).click();
+      await page.waitForTimeout(150);
+      const { top, header, atEnd } = await page.evaluate((target) => ({
+        top: document.getElementById(target).getBoundingClientRect().top,
+        header: document.querySelector(".top").getBoundingClientRect().bottom,
+        atEnd: scrollY + innerHeight >= document.documentElement.scrollHeight - 2,
+      }), id);
+      assert.ok(top >= header && (top < header + 60 || atEnd), `${name}: ${top}px, header ends at ${header}px`);
+    }
+    assert.match(query(page), /payment=Dineout/);
+  },
+
   "filters combine, reach the URL, survive a reload and can be cleared": async (page) => {
     await open(page);
     await tick(page, "Outlet", "MG Road");
@@ -252,6 +295,14 @@ const checks = {
           ...controls.flatMap((a, i) => controls.slice(i + 1).filter((b) => !a.contains(b) && overlap(a, b)).map((b) => `overlap: ${a.textContent.slice(0, 20)} / ${b.textContent.slice(0, 20)}`)),
         ];
       });
+      for (const name of ["Outlet", "Category", "Item", "Order type", "Payment"]) {
+        const menu = page.locator("details", { has: page.locator(`summary[aria-label^="${name}:"]`) });
+        await menu.locator("summary").click();
+        await page.waitForTimeout(50);
+        const { left, right } = await menu.locator("fieldset").evaluate((e) => e.getBoundingClientRect().toJSON());
+        if (left < 0 || right > width) problems.push(`${name} menu covers ${left} to ${right}`);
+        await page.keyboard.press("Escape");
+      }
       assert.deepEqual(problems, [], `at ${width}px`);
       if (width === 375 || width === 1280) {
         const { violations } = await new AxeBuilder({ page }).analyze();
@@ -263,7 +314,7 @@ const checks = {
 
 const results = await Promise.all(
   Object.entries(checks).filter(([name, check]) => check || console.log(`- skipped, no password: ${name}`)).map(async ([name, check]) => {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
     const page = await context.newPage();
     page.setDefaultTimeout(15_000);
     const crashes = [];

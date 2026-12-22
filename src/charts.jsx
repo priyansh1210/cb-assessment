@@ -1,20 +1,24 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
 import {
   Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, LabelList, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import { axisTicks, compactMoney, count, formatDate, formatHour, formatShortDate, money, percent, trendPoints } from "./data.js";
+import { Shown, useSeen } from "./motion.js";
 
-const AXIS = { tick: { fill: "var(--ink-2)", fontSize: 12 }, tickLine: false, axisLine: { stroke: "var(--axis)" } };
-const BLUE = "var(--series-1)";
+const AXIS = { tick: { fill: "var(--ink-2)", fontSize: 13 }, tickLine: false, axisLine: { stroke: "var(--axis)" } };
+const MONEY = "var(--series-1)";
+const ORDERS = "var(--orders)";
 
 // Every chart has a table twin, so no value is reachable only by hovering or by colour.
 function Card({ title, note, columns, rows, className = "", children }) {
   const [asTable, setAsTable] = useState(false);
+  const [ref, seen] = useSeen();
+  const shown = useContext(Shown);
   return (
-    <section className={`card ${className}`} aria-label={title}>
+    <section ref={ref} className={`card rise ${seen ? "seen" : ""} ${className}`} aria-label={title}>
       <header>
         <div>
-          <h2>{title}</h2>
+          <h3>{title}</h3>
           <p>{note}</p>
         </div>
         <button type="button" className="quiet" aria-pressed={asTable} onClick={() => setAsTable(!asTable)}>
@@ -38,7 +42,7 @@ function Card({ title, note, columns, rows, className = "", children }) {
           </table>
         </div>
       ) : (
-        children
+        <div key={shown} className="plot">{children}</div>
       )}
     </section>
   );
@@ -91,11 +95,11 @@ export function Trend({ daily }) {
           />
           <Area
             dataKey="revenue"
-            stroke={BLUE}
-            strokeWidth={2}
-            fill={BLUE}
-            fillOpacity={0.1}
-            dot={points.length === 1 && { r: 4, fill: BLUE, fillOpacity: 1 }}
+            stroke={MONEY}
+            strokeWidth={3}
+            fill={MONEY}
+            fillOpacity={0.12}
+            dot={points.length === 1 && { r: 4, fill: MONEY, fillOpacity: 1 }}
             activeDot={{ r: 5, stroke: "var(--surface)", strokeWidth: 2 }}
             isAnimationActive={false}
           />
@@ -115,25 +119,25 @@ const table = (label, rows, total) => ({
   rows: rows.map((r) => [r.name, money(r.revenue), percent(r.revenue, total), count(r.orders), count(r.units)]),
 });
 
-export function Ranking({ title, note, label, data, total, limit = data.length, labelWidth = 120, onSelect }) {
+export function Ranking({ title, note, label, data, total, limit = data.length, labelWidth = 120, rowHeight = 34, onSelect }) {
   const shown = data.slice(0, limit);
   return (
     <Card title={title} note={note} {...table(label, data, total)}>
-      <ResponsiveContainer width="100%" height={shown.length * 34 + 8}>
+      <ResponsiveContainer width="100%" height={shown.length * rowHeight + 8}>
         <BarChart data={shown} layout="vertical" margin={{ top: 0, right: 72, bottom: 0, left: 0 }}>
           <XAxis type="number" hide domain={[0, "dataMax"]} />
           <YAxis type="category" dataKey="name" width={labelWidth} interval={0} {...AXIS} />
           <Tooltip cursor={{ fill: "var(--hover)" }} content={<Tip title={(r) => r.name} lines={details(total)} />} />
           <Bar
             dataKey="revenue"
-            fill={BLUE}
-            maxBarSize={18}
-            radius={[0, 4, 4, 0]}
+            fill={MONEY}
+            maxBarSize={20}
+            radius={[0, 6, 6, 0]}
             isAnimationActive={false}
             cursor="pointer"
             onClick={(bar) => onSelect(bar.payload.name)}
           >
-            <LabelList dataKey="revenue" position="right" formatter={compactMoney} fill="var(--ink)" fontSize={12} />
+            <LabelList dataKey="revenue" position="right" formatter={compactMoney} fill="var(--ink)" fontSize={13} fontWeight={700} />
           </Bar>
         </BarChart>
       </ResponsiveContainer>
@@ -164,7 +168,7 @@ export function Hours({ data, total }) {
             cursor={{ fill: "var(--hover)" }}
             content={<Tip title={span} lines={(h) => [[count(h.orders), "orders"], [money(h.revenue), "revenue"]]} />}
           />
-          <Bar dataKey="orders" fill={BLUE} maxBarSize={24} radius={[4, 4, 0, 0]} isAnimationActive={false} />
+          <Bar dataKey="orders" fill={ORDERS} maxBarSize={24} radius={[6, 6, 0, 0]} isAnimationActive={false} />
         </BarChart>
       </ResponsiveContainer>
     </Card>

@@ -99,11 +99,18 @@ function MultiSelect({ label, options, chosen, onChange }) {
     };
   }, []);
 
+  // A menu near the right edge moves left just enough to stay on the screen.
+  const keepOnScreen = () => {
+    const menu = box.current.querySelector("fieldset");
+    const right = box.current.getBoundingClientRect().left + menu.offsetWidth;
+    menu.style.left = `${Math.min(0, document.documentElement.clientWidth - 12 - right)}px`;
+  };
+
   const summary = chosen.length === 0 ? "All" : chosen.length === 1 ? chosen[0] : `${chosen.length} selected`;
   return (
     <div className="field">
       <span aria-hidden="true">{label}</span>
-      <details ref={box} name="filter">
+      <details ref={box} name="filter" onToggle={keepOnScreen}>
         <summary aria-label={`${label}: ${summary}`}>
           <span>{summary}</span>
         </summary>

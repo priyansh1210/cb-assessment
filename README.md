@@ -4,7 +4,7 @@ A web dashboard over one year of restaurant sales: 300,000 line items, 110,478 o
 
 **Live app:** _added after the first deployment_
 
-![The dashboard with key figures, a revenue trend, orders by hour and revenue by outlet and category](docs/dashboard.png)
+![The dashboard with filters, key figures, main findings, a revenue trend and orders by hour](docs/dashboard.png)
 
 ## What it does
 
@@ -13,7 +13,7 @@ A web dashboard over one year of restaurant sales: 300,000 line items, 110,478 o
 - **Filters:** dates, outlet, category, item (searchable), order type and payment. They combine, a click on a bar or slice sets them, and they are stored in the URL, so any view can be shared as a link.
 - **CSV export** of the filtered rows, after signing in.
 - **AI suggestions:** after signing in, Claude reads the totals on screen and proposes three findings with next steps.
-- Works on phones, in dark mode and with a keyboard.
+- Works on phones, in dark mode and with a keyboard. Animations are switched off for people whose device asks for reduced motion.
 
 ## Architecture
 
@@ -116,7 +116,7 @@ npm run test:e2e                 # real browser, needs Google Chrome
 ```
 
 - The API tests compare every figure with a separate plain-Python recalculation from the rows.
-- The browser tests cover filters, sharing by URL, tables, export, sign-in, failures, accessibility (axe) and six screen widths. Set `DASHBOARD_PASSWORD` to the server's password to include sign-in.
+- The browser tests cover filters, sharing by URL, tables, export, sign-in, failures, animations, accessibility (axe) and six screen widths. Set `DASHBOARD_PASSWORD` to the server's password to include sign-in.
 - AI tests use a stand-in, so they need no key and cost nothing.
 
 ## Deploy
