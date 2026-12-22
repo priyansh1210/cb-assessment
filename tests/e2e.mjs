@@ -80,6 +80,51 @@ const checks = {
     assert.match(query(page), /payment=Dineout/);
   },
 
+  "the Back button brings back the filters in the address": async (page) => {
+    await open(page, "/?outlet=Koramangala");
+    const before = await tile(page, "Orders");
+    await page.getByRole("link", { name: "Menu" }).click();
+    await page.getByRole("button", { name: "Clear filters" }).click();
+    await settled(page);
+    assert.equal(await tile(page, "Orders"), "1,10,478");
+    await page.goBack();
+    await page.getByLabel("Outlet: Koramangala").waitFor();
+    await settled(page);
+    assert.equal(query(page), "?outlet=Koramangala");
+    assert.equal(await tile(page, "Orders"), before);
+  },
+
+  "a link to a section opens at that section": async (page) => {
+    await open(page, "/?payment=Dineout#outlets");
+    await page.waitForFunction(() => scrollY > 0);
+    const top = await page.locator("#outlets").evaluate((e) => e.getBoundingClientRect().top);
+    assert.ok(top >= 72 && top < 140, `${top}px`);
+    assert.ok(page.url().endsWith("?payment=Dineout#outlets"), page.url());
+  },
+
+  "a failed sign-out is reported and can be repeated": async (page) => {
+    let online = false;
+    await page.route("**/api/session", (route) => {
+      if (route.request().method() === "GET") return route.fulfill({ json: { signed_in: true, sign_in_enabled: true, ai_enabled: false } });
+      return online ? route.fulfill({ status: 204 }) : route.abort();
+    });
+    await open(page);
+    await page.getByRole("button", { name: "Sign out" }).click();
+    const retry = page.getByRole("button", { name: "Sign out failed, try again" });
+    await retry.waitFor();
+    // The two longest labels together must still fit in the header.
+    await page.route("**/api/export.csv*", (route) => route.abort());
+    await page.getByRole("button", { name: "Export CSV" }).click();
+    await page.getByRole("button", { name: "Export failed, try again" }).waitFor();
+    for (const width of [320, 768, 1000]) {
+      await page.setViewportSize({ width, height: 900 });
+      assert.ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= width, `header too wide at ${width}px`);
+    }
+    online = true;
+    await retry.click();
+    await page.getByRole("button", { name: "Sign out" }).waitFor({ state: "detached" });
+  },
+
   "filters combine, reach the URL, survive a reload and can be cleared": async (page) => {
     await open(page);
     await tick(page, "Outlet", "MG Road");

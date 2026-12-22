@@ -64,10 +64,11 @@ function useSession() {
   return {
     ...session,
     withSession: (action) => (session.signed_in ? run(action) : ask(action)),
-    signOut: async () => {
-      await request("/api/session", { method: "DELETE" });
-      setSession({ ...session, signed_in: false });
-    },
+    signOut: () =>
+      request("/api/session", { method: "DELETE" }).then(
+        () => setSession({ ...session, signed_in: false, sign_out_failed: false }),
+        () => setSession({ ...session, sign_out_failed: true }),
+      ),
     dialog: asking && (
       <SignIn
         onClose={() => setAsking(false)}
@@ -113,11 +114,22 @@ export default function App() {
   const sales = useApi(`/api/dashboard${query && `?${query}`}`);
 
   useEffect(() => {
-    window.history.replaceState(null, "", query ? `?${query}` : window.location.pathname);
+    window.history.replaceState(null, "", window.location.pathname + (query && `?${query}`) + window.location.hash);
   }, [query]);
+  // The section links add history entries, so Back can lead to an address with other filters.
+  useEffect(() => {
+    const readAddress = () => setFilters(parseFilters(window.location.search));
+    window.addEventListener("popstate", readAddress);
+    return () => window.removeEventListener("popstate", readAddress);
+  }, []);
 
   const failed = meta.error ? meta : sales.error ? sales : null;
   const { data } = sales;
+  const ready = Boolean(data && meta.data);
+  // The sections do not exist yet when the browser looks for the one named in the address.
+  useEffect(() => {
+    if (ready) document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
+  }, [ready]);
   const session = useSession();
   // Selecting the only active value again removes the filter.
   const select = (key) => (name) =>
@@ -133,7 +145,7 @@ export default function App() {
             <a href="#menu">Menu</a>
           </nav>
           <div className="actions">
-            {session.signed_in && <button type="button" className="quiet" onClick={session.signOut}>Sign out</button>}
+            {session.signed_in && <button type="button" className="quiet" onClick={session.signOut}>{session.sign_out_failed ? "Sign out failed, try again" : "Sign out"}</button>}
             {session.sign_in_enabled && <ExportButton query={query} withSession={session.withSession} />}
           </div>
         </div>
@@ -162,7 +174,7 @@ export default function App() {
             <button type="button" className="button" onClick={failed.retry}>Try again</button>
             {query && <button type="button" className="quiet" onClick={() => setFilters(NO_FILTERS)}>Clear filters</button>}
           </div>
-        ) : !data || !meta.data ? (
+        ) : !ready ? (
           <div className="message" role="status">
             <Burger className="stacking" />
             <p>Loading sales data…</p>
@@ -224,7 +236,7 @@ function Report({ data, meta, partial, onSelect, children }) {
           </div>
         </section>
       )}
-      <p className="hint">Select any bar or slice below to filter by it. Select it again to undo.</p>
+      <p className="hint">Select an outlet, order type, payment, category or item in its chart to filter by it. Select it again to undo.</p>
 
       <Heading id="trends" lead="When the" strong="kitchen gets" script="busy" sticker={<Clock />} />
       <div className="charts">

@@ -51,7 +51,7 @@ main { padding-bottom: 64px; }
 h1, h2, h3, p, ul, ol, fieldset { margin: 0; padding: 0; }
 h2 { font-size: 26px; font-weight: 800; line-height: 1.1; }
 h3 { font-size: 18px; font-weight: 700; line-height: 1.2; }
-.script { font-family: Yellowtail, cursive; font-weight: 400; text-transform: none; letter-spacing: 0; }
+.script { font-family: Yellowtail, cursive; font-weight: 400; text-transform: none; }
 :focus-visible { outline: 3px solid var(--series-3); outline-offset: 2px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .hint { color: var(--ink-2); }
@@ -67,14 +67,14 @@ button, select, input, summary { font: inherit; color: inherit; }
 
 /* Header and hero */
 .top { position: sticky; z-index: 20; top: 0; background: var(--red); color: var(--cream); }
-.bar { display: flex; align-items: center; gap: 12px 36px; min-height: 72px; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 36px; min-height: 72px; padding: 8px 0; }
 .wordmark { flex: none; padding: 7px 20px 8px; border: 2px solid; border-radius: 50%; font-size: 19px; font-weight: 500; line-height: 1; text-transform: uppercase; transform: rotate(-3deg); }
 .wordmark b { font-weight: 900; }
 .top nav { display: flex; gap: 28px; }
 .top nav a { position: relative; padding: 6px 0; color: inherit; font-size: 18px; font-weight: 700; text-decoration: none; text-transform: uppercase; }
 .top nav a::after { content: ""; position: absolute; inset: auto 0 0; height: 3px; border-radius: 3px; background: var(--mustard); scale: 0 1; transform-origin: left; transition: scale 0.3s; }
 .top nav a:hover::after, .top nav a:focus-visible::after { scale: 1 1; }
-.actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 8px; margin-left: auto; }
 .top .button { background: var(--cream); color: var(--green); }
 .top .quiet { color: inherit; }
 .top .quiet:hover { background: rgba(255, 236, 205, 0.16); }
@@ -130,7 +130,7 @@ button, select, input, summary { font: inherit; color: inherit; }
 .tile:nth-of-type(2) { background: var(--green); color: var(--cream); }
 .tile:nth-of-type(3) { background: var(--mustard); color: #1f4530; }
 
-/* A pinned note with a checkered edge */
+/* A pinned note with a dashed edge */
 .note { position: relative; margin: 14px 6px; }
 .note::before { content: ""; position: absolute; inset: -12px -10px; border: 14px dashed var(--mustard); rotate: -0.7deg; }
 .note::after { content: ""; position: absolute; top: -20px; left: 50%; width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff8d8d 0 14%, var(--red) 32%); box-shadow: 2px 7px 5px rgba(0, 0, 0, 0.28); }
@@ -147,10 +147,10 @@ button, select, input, summary { font: inherit; color: inherit; }
 
 .heading { display: flex; align-items: center; gap: 28px; margin-top: 34px; }
 .heading h2 { flex: none; font-size: clamp(32px, 4.6vw, 54px); font-weight: 500; line-height: 0.98; text-transform: uppercase; }
-.heading h2 b { display: block; font-weight: 900; }
+.heading h2 b { font-weight: 900; }
 .heading h2 b, .heading h2 .script { display: inline-block; }
 .heading h2 > span:first-child { display: block; }
-.heading h2 .script { margin-left: 0; color: var(--series-1); font-size: 1.12em; line-height: 0.8; rotate: -4deg; }
+.heading h2 .script { color: var(--series-1); font-size: 1.12em; line-height: 0.8; rotate: -4deg; }
 .trail { flex: 1; min-width: 0; height: 80px; }
 .trail path { fill: none; vector-effect: non-scaling-stroke; }
 .dashes { stroke: var(--ink); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 12 13; opacity: 0.45; }
@@ -199,7 +199,7 @@ dialog footer { display: flex; justify-content: end; gap: 8px; }
 }
 @media (max-width: 760px) {
   .bar, .hero > div, .filters, main { width: calc(100% - 24px); }
-  .bar { flex-wrap: wrap; min-height: 60px; gap: 8px; padding: 8px 0; }
+  .bar { min-height: 60px; gap: 8px; }
   .top nav { display: none; }
   .wordmark { padding: 6px 14px 7px; font-size: 15px; }
   .top .button { padding: 8px 14px; font-size: 15px; }
