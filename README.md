@@ -1,27 +1,57 @@
-# Burger Town sales dashboard
+<div align="center">
 
-A web dashboard over one year of restaurant sales: 300,000 line items, 110,478 orders and six outlets.
+# 🍔 Burger Town sales dashboard
 
-**Live app:** _added after the first deployment_
+**One year of restaurant sales, 300,000 rows, answered in a fraction of a second.**
 
-![The dashboard with filters, key figures, main findings, a revenue trend and orders by hour](docs/dashboard.png)
+[![Tests](https://github.com/priyansh1210/cb-assessment/actions/workflows/test.yml/badge.svg)](https://github.com/priyansh1210/cb-assessment/actions/workflows/test.yml) ![React 19](https://img.shields.io/badge/React-19-265238) ![FastAPI](https://img.shields.io/badge/FastAPI-Python-265238) ![DuckDB](https://img.shields.io/badge/DuckDB-4.5_MB-e8a200) ![Vercel](https://img.shields.io/badge/Hosting-Vercel-d01b28)
 
-## What it does
+**Live app:** _link added after the first deployment_
 
-- **Key figures:** revenue, orders, average order value, units per order and record count, compared with the previous period of the same length.
-- **Charts:** revenue trend, orders by hour, and revenue by outlet, category, item, order type and payment. Every chart can be shown as a table.
-- **Filters:** dates, outlet, category, item (searchable), order type and payment. They combine, a click on a bar or slice sets them, and they are stored in the URL, so any view can be shared as a link.
-- **CSV export** of the filtered rows, after signing in.
-- **AI suggestions:** after signing in, an AI model reads the totals on screen and proposes three findings with next steps.
-- Works on phones, in dark mode and with a keyboard. Animations are switched off for people whose device asks for reduced motion.
+[Features](#features) · [How it works](#how-it-works) · [Why DuckDB](#why-a-database-and-why-duckdb) · [Trade-offs](#trade-offs) · [Run it](#run-it-locally) · [Tests](#tests) · [Deploy](#deploy)
 
-## Architecture
+<img src="docs/dashboard.png" alt="The dashboard with filters, five key figures and the main findings" width="900">
+
+</div>
+
+## What the data shows
+
+- 🕗 **Evenings matter most.** 7 pm to 10 pm brings in 36% of orders, with a second peak around lunch.
+- 🍟 **Combos earn more than their share.** They are 14% of the lines sold but 29% of revenue.
+- 📍 **Outlets differ by number of orders, not by spend.** Average order value is ₹625 to ₹632 everywhere.
+- 📈 **Sales are steady.** Days of the week differ by less than 3%, and there is no clear growth or decline over the year.
+
+## Features
+
+| Feature | What it does |
+|---|---|
+| 📊 **Key figures** | Revenue, orders, average order value, units per order and record count, compared with the period just before |
+| 📉 **Seven charts** | Revenue trend, orders by hour, and revenue by outlet, category, item, order type and payment. Each one can be shown as a table |
+| 🔎 **Filters** | Dates, outlet, category, item (searchable), order type and payment. They combine, and clicking a value in a chart, such as an outlet or an item, filters by it |
+| 🔗 **Shareable views** | The filters are stored in the address, so any view can be sent as a link |
+| ⬇️ **CSV export** | The filtered rows, after signing in |
+| 🤖 **AI suggestions** | Three findings with a next step each, written from the totals on screen, after signing in |
+| 📱 **Any device** | Works on phones, in dark mode and with a keyboard. Animations are off for people whose device asks for reduced motion |
+
+<table>
+  <tr>
+    <td width="72%"><img src="docs/charts.png" alt="Revenue by outlet, order type and payment"></td>
+    <td width="28%" rowspan="2"><img src="docs/phone.png" alt="The dashboard on a phone"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/dark.png" alt="Revenue trend and orders by hour in dark mode"></td>
+  </tr>
+</table>
+
+<img src="docs/ai.png" alt="Three AI suggestions below the calculated findings">
+
+## How it works
 
 ```mermaid
 flowchart LR
-  X[data.xlsx] -->|scripts/build_db.py<br>checks and converts, run once| D[(sales.duckdb<br>4.5 MB, read-only)]
+  X[data.xlsx] -->|checked and converted once<br>scripts/build_db.py| D[(sales.duckdb<br>4.5 MB, read-only)]
   D --> A[FastAPI on Vercel<br>api/index.py]
-  A -->|totals only, on request| C[Groq AI API]
+  A -->|totals only, on request| C[Groq AI]
   A --> E[Vercel CDN cache] --> R[React + Recharts]
 ```
 
@@ -33,7 +63,7 @@ flowchart LR
 |---|---|
 | `scripts/build_db.py` | Excel to DuckDB conversion and data checks |
 | `api/index.py` | API: filters, totals, export, sign-in, AI suggestions |
-| `src/` | React app. `data.js` holds the calculations, `charts.jsx` the charts |
+| `src/` | React app. `data.js` holds the calculations, `charts.jsx` the charts, `motion.js` the animations |
 | `tests/` | Python, JavaScript and browser tests |
 | `.github/workflows/` | Tests on every push, and a check of the live site after each deployment |
 
@@ -43,12 +73,12 @@ Reading the Excel file takes seconds, far too slow to do per request, so the dat
 
 | | File size | No filter | One outlet | One month |
 |---|---|---|---|---|
-| **DuckDB**, one thread | 3.4 MB | 263 ms | 132 ms | 59 ms |
+| **DuckDB**, one thread | 3.4 MB | **263 ms** | **132 ms** | **59 ms** |
 | SQLite, indexed on date and outlet | 46.1 MB | 3,563 ms | 1,299 ms | 193 ms |
 
 DuckDB stores data by column, which suits totals over many rows. The file is small enough to ship with the code, so there is no database server to run, pay for or connect to. SQLite could be made faster with pre-calculated summary tables, but those cannot count distinct orders for every filter combination.
 
-The finished API answers in about 130 ms without filters and 70 to 95 ms with them (local, before any caching).
+The finished API uses several threads and answers in about 90 to 165 ms, depending on the filters (same laptop, before any caching).
 
 ## Trade-offs
 
@@ -56,29 +86,23 @@ The finished API answers in about 130 ms without filters and 70 to 95 ms with th
 |---|---|---|
 | Database file inside the repository | One deployment, nothing to connect to | New data needs a rebuild and a deployment. For live orders I would move to PostgreSQL or a hosted DuckDB |
 | All figures in one response | One round trip, consistent numbers | A filter change recalculates every chart |
-| Public dashboard, sign-in for export and AI | Anyone can review it without an account, and strangers cannot run up AI costs | One shared password, no individual accounts. The database file is in this public repository, so here the export sign-in shows the pattern rather than hiding the data. With private data, the file would live in private storage |
+| Public dashboard, sign-in for export and AI | Anyone can review it without an account, and strangers cannot use up the free AI quota | One shared password, no individual accounts. The database file is in this public repository, so here the export sign-in shows the pattern rather than hiding the data. With private data, the file would live in private storage |
 | Signed cookie instead of stored sessions | No session database | A single session cannot be revoked. Changing `SESSION_SECRET` ends all of them |
 | Sign-in attempts are not rate limited | No shared storage needed | The password must be long and random |
-| AI runs on Groq's free plan (GPT-OSS 120B) | No cost, and the answer format is enforced | 100 requests a day and one or two a minute. The same view is only asked once per server, and the page says so when the limit is reached |
-| AI gets totals, never rows or typed text | Low cost, private, and a crafted link cannot inject instructions | It can only comment on what the totals show |
+| AI runs on Groq's free plan (GPT-OSS 120B) | No cost, and the answer format is enforced | 100 requests a day and one or two a minute. Each server asks about the same view only once, and the page says so when the limit is reached |
+| AI gets totals, never rows or typed text | Private, and a crafted link cannot inject instructions | It can only comment on what the totals show |
+| AI gets amounts already written out ("₹89.4 lakh") | It quotes figures instead of converting them, which caused mistakes | It can still word things badly, so the page asks readers to check the figures |
 
 ## Assumptions about the data
 
 - **Each row is an item, not an order.** Orders are counted by distinct `BillNo`. I checked that no `BillNo` is shared between outlets, times, order types or payments.
 - **Revenue is `Price × Quantity`.** There are no discount, tax or refund columns.
-- **Amounts are Indian rupees**, because the outlets are in Bengaluru. Large amounts use lakh (L) and crore (Cr).
+- **Amounts are Indian rupees**, because the outlets are in Bengaluru. Large amounts use lakh (L, 100 thousand) and crore (Cr, 10 million).
 - **Filtering by category or item** counts only the matching items, so "average order value" is relabelled in that view.
 - **Zero-price items** (two dips) are real sales and count towards orders and units.
 - `Brand` has a single value, so it is not offered as a filter. The brief also suggests region and status, which the data does not have.
 - "Last 30 days" counts back from the last day in the data, 16 June 2026.
 - For ranges over 92 days, the trend shows the **average per day for each week**, so an incomplete week does not look like a fall in sales.
-
-## What the data shows
-
-- 7 pm to 10 pm brings in 36% of orders, with a second peak around lunch.
-- Combos are 14% of the lines sold but 29% of revenue.
-- Average order value is almost the same everywhere (₹625 to ₹632), so outlets differ by number of orders, not by spend per order.
-- Days of the week differ by less than 3%, and there is no clear growth or decline over the year.
 
 ## Run it locally
 
@@ -103,9 +127,15 @@ npm run dev                      # open http://localhost:5173
 
 **Optional: export and AI suggestions.** Copy `.env.example` to `.env`, fill in the values and start the API with `python -m uvicorn api.index:app --port 8000 --env-file .env`. Without them, those two features stay hidden and everything else works.
 
+| Setting | Purpose |
+|---|---|
+| `DASHBOARD_PASSWORD` | Password for the export and the AI suggestions |
+| `SESSION_SECRET` | Signs the session cookie, at least 32 characters |
+| `GROQ_API_KEY` | AI suggestions, with a [free Groq key](https://console.groq.com/keys) |
+
 **Optional: rebuild the database.** Put `data.xlsx` in the project folder and run `python scripts/build_db.py`.
 
-The API documentation is at `/api/docs`.
+The API documentation is at `http://localhost:8000/api/docs`.
 
 ## Tests
 
@@ -116,20 +146,22 @@ npm run build && npm run preview # then, with the API running:
 npm run test:e2e                 # real browser, needs Google Chrome
 ```
 
-- The API tests compare every figure with a separate plain-Python recalculation from the rows.
-- The browser tests cover filters, sharing by URL, tables, export, sign-in, failures, animations, accessibility (axe) and six screen widths. Set `DASHBOARD_PASSWORD` to the server's password to include sign-in.
-- AI tests use a stand-in, so they need no key and cost nothing.
+- **The API tests compare every figure** with a separate plain-Python recalculation from the rows.
+- **The browser tests** cover filters, sharing by URL, tables, export, sign-in, failures, animations, accessibility (axe) and six screen widths. Set `DASHBOARD_PASSWORD` to the server's password to include the real sign-in and export.
+- **AI tests** use a stand-in, so they need no key and use no quota.
 
 ## Deploy
 
 1. Import the repository in [Vercel](https://vercel.com/new). `vercel.json` already contains the settings.
-2. Add `DASHBOARD_PASSWORD`, `SESSION_SECRET` and, for AI, `GROQ_API_KEY` ([free key](https://console.groq.com/keys)) as environment variables.
+2. Add the three settings from the table above as environment variables.
 3. In the GitHub repository, set the Actions variable `LIVE_URL` to the site's address to test it after each deployment.
 
-Every push to `main` is then deployed and checked automatically.
+Vercel then deploys every push to `main`, and GitHub tests the live site after each deployment.
 
 ## With more time
 
 Individual accounts with roles, rate limiting on sign-in, scheduled data imports, and comparing any two periods or outlets side by side.
 
-Built with the help of Claude Code.
+---
+
+<sub>Built with the help of AI coding tools. The drawings are original. Fonts: Gabarito (OFL 1.1) and Yellowtail (Apache 2.0).</sub>
