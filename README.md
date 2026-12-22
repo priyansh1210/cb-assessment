@@ -8,11 +8,42 @@
 
 **Live app:** _link added after the first deployment_
 
-[Features](#features) · [How it works](#how-it-works) · [Why DuckDB](#why-a-database-and-why-duckdb) · [Trade-offs](#trade-offs) · [Run it](#run-it-locally) · [Tests](#tests) · [Deploy](#deploy)
+[Try it](#try-it) · [Features](#features) · [How it works](#how-it-works) · [Why DuckDB](#why-a-database-and-why-duckdb) · [Trade-offs](#trade-offs) · [Run it](#run-it-locally) · [Tests](#tests) · [Deploy](#deploy)
 
 <img src="docs/dashboard.png" alt="The dashboard with filters, five key figures and the main findings" width="900">
 
 </div>
+
+## Try it
+
+The dashboard is open to everyone. Only **Export CSV** and **Ask AI for suggestions** ask for a password:
+
+> **Reviewer password:** `admin123`
+
+1. Pick **Last 30 days** under Period. The key figures now show the change from the 30 days before.
+2. Click an outlet's bar. The whole page filters by it, and the address changes, so the view can be shared.
+3. Press **Show table** on any chart to see its exact figures.
+4. Press **Ask AI for suggestions** and enter the password. An answer usually takes 2 to 4 seconds.
+5. Press **Export CSV** to download the rows behind the current view.
+
+## What the brief asked for
+
+This is my submission for a Software Developer Intern technical assessment.
+
+| Requirement | Where it is |
+|---|---|
+| Handle about 300,000 rows, with reasoning | [How it works](#how-it-works) and [Why DuckDB](#why-a-database-and-why-duckdb) |
+| Summary metrics | Five key figures, compared with the period before |
+| At least two chart types | Line, column, bar and donut charts |
+| Relevant filters | Dates and five other filters, which can be combined |
+| Performance | [Performance](#performance) |
+| **Extra:** advanced filtering | Several values per filter, item search, filtering by clicking a chart, shareable links |
+| **Extra:** data export | CSV of the filtered rows |
+| **Extra:** authentication | Sign-in with a signed cookie, see [Security](#security) |
+| **Extra:** responsive design | Tested at six widths, from 320 to 1920 pixels |
+| **Extra:** AI insights | [AI suggestions](#ai-suggestions) |
+| **Extra:** caching | CDN, browser and AI answer caches |
+| **Extra:** infrastructure automation | Tests on every push, automatic deployment, and a check of the live site |
 
 ## What the data shows
 
@@ -44,6 +75,41 @@
 </table>
 
 <img src="docs/ai.png" alt="Three AI suggestions below the calculated findings">
+
+## Tech stack
+
+| Part | Technology | Why |
+|---|---|---|
+| Website | React 19, Vite 8, plain CSS | Small and fast, with no UI framework to work around |
+| Charts | Recharts 3 | Charts are React components, so filters and clicks connect easily |
+| API | Python, FastAPI | Checks the inputs and writes its own documentation |
+| Database | DuckDB | Built for totals over many rows, see [the comparison](#why-a-database-and-why-duckdb) |
+| AI | GPT-OSS 120B on Groq | Free, quick, and it keeps to a fixed answer format |
+| Hosting | Vercel, Mumbai region | Website, API and CDN in one place, close to the outlets |
+| Tests | pytest, Node's test runner, Playwright, axe, GitHub Actions | Cover the data, the API and the real page |
+
+## The dataset
+
+Each row of the Excel file is one item on a bill.
+
+| | |
+|---|---|
+| Rows | 300,000 |
+| Orders | 110,478 |
+| Units sold | 434,448 |
+| Revenue | ₹6.95 crore (₹69.5 million) |
+| Period | 17 June 2025 to 16 June 2026 |
+| Variety | 6 outlets, 7 categories, 45 items, 3 order types, 4 payment methods |
+
+**How the key figures are calculated**
+
+| Figure | Calculation |
+|---|---|
+| Revenue | Sum of `Price × Quantity` |
+| Orders | Number of different `BillNo` values, not the number of rows |
+| Average order value | Revenue ÷ orders |
+| Units per order | Units ÷ orders |
+| Change from the period before | Compared with the same number of days just before. It is left out when the data does not cover all of them |
 
 ## How it works
 
@@ -80,15 +146,54 @@ DuckDB stores data by column, which suits totals over many rows. The file is sma
 
 The finished API uses several threads and answers in about 90 to 165 ms, depending on the filters (same laptop, before any caching).
 
+## Performance
+
+- **Small answers.** The server sends about 26 KB of totals instead of 300,000 rows.
+- **Sorted storage.** Rows are stored in time order, so DuckDB skips the blocks outside the chosen dates.
+- **Three caches.** The CDN keeps public answers until the next deployment, the browser remembers the views it has loaded, and the server remembers AI answers.
+- **No flicker.** The last figures stay on screen while new ones load, and quick clicks always end on the last choice.
+- **Compressed export.** All 300,000 rows fit within Vercel's 4.5 MB limit for one response.
+
+## AI suggestions
+
+1. The server calculates the totals for the current filters and writes the amounts out, such as "₹89.4 lakh".
+2. It sends only those totals to the model. Rows and the text of filters in a link are never sent.
+3. The model must answer in a fixed format: a title, the figures behind it and a next step.
+4. An answer in any other shape is refused, and the page explains what went wrong and how to try again.
+
+The instructions tell the model not to calculate, not to guess about profit or costs, and not to build a finding on small differences. The four findings under "At a glance" are ordinary calculations, so they work without AI.
+
+## Security
+
+- **Session cookie:** signed (HMAC-SHA256), valid for 12 hours, hidden from scripts, and not sent with requests from other sites.
+- **Closed by default:** if the password or the session secret is missing, export and AI stay locked.
+- **Database:** opened read-only, and every filter value is passed as a parameter, so it cannot change the query.
+- **Browser rules:** a content security policy allows only the site's own files and blocks other sites from embedding the page.
+- **Secrets:** the Groq key and the session secret exist only as environment variables.
+- **The password above is public on purpose**, for reviewers. A real deployment would have individual accounts instead.
+
+## API
+
+| Request | Returns | Sign-in |
+|---|---|---|
+| `GET /api/filters` | Date range and filter options | No |
+| `GET /api/dashboard` | All totals for the chosen filters | No |
+| `GET /api/session` | Whether the visitor is signed in | No |
+| `POST /api/session`, `DELETE /api/session` | Signs in or out | No |
+| `POST /api/insights` | Three AI suggestions | **Yes** |
+| `GET /api/export.csv` | The filtered rows | **Yes** |
+
+The filters are the same everywhere, for example `/api/dashboard?start=2026-05-01&outlet=Koramangala&category=Combos`. Interactive documentation is at `/api/docs`.
+
 ## Trade-offs
 
 | Decision | Benefit | Cost |
 |---|---|---|
 | Database file inside the repository | One deployment, nothing to connect to | New data needs a rebuild and a deployment. For live orders I would move to PostgreSQL or a hosted DuckDB |
 | All figures in one response | One round trip, consistent numbers | A filter change recalculates every chart |
-| Public dashboard, sign-in for export and AI | Anyone can review it without an account, and strangers cannot use up the free AI quota | One shared password, no individual accounts. The database file is in this public repository, so here the export sign-in shows the pattern rather than hiding the data. With private data, the file would live in private storage |
+| Public dashboard, sign-in for export and AI | Anyone can view it without an account, and automated visitors cannot use up the free AI quota | One shared password, published here for reviewers, and no individual accounts. The database file is in this public repository, so here the export sign-in shows the pattern rather than hiding the data. With private data, the file would live in private storage |
 | Signed cookie instead of stored sessions | No session database | A single session cannot be revoked. Changing `SESSION_SECRET` ends all of them |
-| Sign-in attempts are not rate limited | No shared storage needed | The password must be long and random |
+| Sign-in attempts are not rate limited | No shared storage needed | A private password would have to be long and random |
 | AI runs on Groq's free plan (GPT-OSS 120B) | No cost, and the answer format is enforced | 100 requests a day and one or two a minute. Each server asks about the same view only once, and the page says so when the limit is reached |
 | AI gets totals, never rows or typed text | Private, and a crafted link cannot inject instructions | It can only comment on what the totals show |
 | AI gets amounts already written out ("₹89.4 lakh") | It quotes figures instead of converting them, which caused mistakes | It can still word things badly, so the page asks readers to check the figures |
@@ -138,6 +243,8 @@ npm run dev                      # open http://localhost:5173
 The API documentation is at `http://localhost:8000/api/docs`.
 
 ## Tests
+
+127 automated tests: 92 for the data and API, 8 for the calculations in the browser, and 27 in a real browser.
 
 ```bash
 python -m pytest                 # data checks, API, sign-in, AI error handling
