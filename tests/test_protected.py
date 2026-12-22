@@ -132,15 +132,21 @@ def test_the_ai_gets_correct_totals_and_no_raw_rows_or_link_text(member, ai):
     text = request["json"]["messages"][1]["content"]
     data = json.loads(text)
     shown = member.get(path.replace("insights", "dashboard")).json()
-    assert data["totals"] == shown["totals"]
-    assert data["same_length_period_before"] == shown["previous"]
+    for given, exact in [(data["totals"], shown["totals"]), (data["same_length_period_before"], shown["previous"])]:
+        assert given == {**exact, "revenue": f"₹{exact['revenue'] / 1e5:.1f} lakh"}
     assert data["only_part_of_each_order"] is True
     assert [(o["name"], o["revenue_share_percent"]) for o in data["outlets"]] == [("MG Road", 100.0)]
     assert sum(t["revenue_share_percent"] for t in data["order_types"]) == pytest.approx(100, abs=0.2)
     [month] = data["months"]
     assert (month["month"], month["days"]) == ("2026-01", 31)
-    assert month["average_revenue_per_day"] == round(shown["totals"]["revenue"] / 31)
+    assert month["average_revenue_per_day"] == f"₹{shown['totals']['revenue'] / 31:,.0f}"
+    assert [h["name"] for h in data["hours"]][:2] == ["11 am to 12 pm", "12 pm to 1 pm"]
     assert hostile not in text and "order_id" not in text
+
+
+@pytest.mark.parametrize("amount, text", [(0, "₹0"), (628.9, "₹629"), (99_999, "₹99,999"), (100_000, "₹1.0 lakh"), (7_345_537, "₹73.5 lakh"), (69_480_952, "₹6.95 crore")])
+def test_amounts_are_written_like_on_the_page(amount, text):
+    assert index.rupees(amount) == text
 
 
 def test_the_same_view_is_only_asked_once(member, ai):

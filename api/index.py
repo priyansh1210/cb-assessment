@@ -196,29 +196,45 @@ class Insights(BaseModel):
     insights: list[Insight]
 
 
-AI_PROMPT = """You advise the owner of a burger chain in Bengaluru. You get sales totals as JSON; amounts are Indian rupees.
+AI_PROMPT = """You advise the owner of a burger chain in Bengaluru. You get sales totals as JSON.
 Give the three findings most useful for running the business, most important first.
-- Use only figures in the data. Shares and averages are already calculated, so quote those instead of working out new ones.
+- Quote amounts, percentages and times exactly as they are written in the data. Never add up, average or convert figures.
 - Prefer findings that combine two parts of the data over restating the largest number.
-- Small differences between outlets, months or items are normal variation. Do not present them as trends.
-- Causes, profit, costs and customer opinions are not in the data. Do not claim to know them.
-- If only_part_of_each_order is true, the figures leave out the other items in each order. Do not call them order values.
-- Write plain English for a busy owner. Write amounts like ₹6.95 crore, ₹73.5 lakh or ₹629."""
+- Figures within 10% of each other are the same for this purpose. Never build a finding on such a difference.
+- Profit, margins, costs, stock and customer opinions are not in the data. Never state or hint at them, not even in the next step.
+- spent_on_this_per_order is only the part of an order spent on that category or item, never the value of the whole order.
+- If only_part_of_each_order is true, no figure describes whole orders.
+- Each next step must be one specific action that follows from the finding.
+- Write short, plain English for a busy owner. Never use the field names from the data."""
+
+
+def rupees(amount: float) -> str:
+    if amount >= 1e7:
+        return f"₹{amount / 1e7:.2f} crore"
+    return f"₹{amount / 1e5:.1f} lakh" if amount >= 1e5 else f"₹{amount:,.0f}"
 
 
 def summary_for_ai(f: Filters) -> dict:
-    totals = f.totals()
+    """Amounts and times are written out as the page shows them, so the AI only has to quote them."""
+    totals, previous = f.totals(), f.previous()
     where, params = f.where()
 
-    def shares(groups: list[dict]) -> list[dict]:
+    def written(group: dict) -> dict:
+        return {**group, "revenue": rupees(group["revenue"])}
+
+    def clock(hour: int) -> str:
+        return f"{hour % 12 or 12} {'am' if hour % 24 < 12 else 'pm'}"
+
+    # Spend per order barely differs between outlets, hours or payments, so sending it there invites false findings.
+    def shares(groups: list[dict], spend: bool = False) -> list[dict]:
         return [
             {
                 "name": g["name"],
-                "revenue": g["revenue"],
+                "revenue": rupees(g["revenue"]),
                 "revenue_share_percent": round(100 * g["revenue"] / totals["revenue"], 1) if totals["revenue"] else 0,
                 "orders": g["orders"],
                 "order_share_percent": round(100 * g["orders"] / totals["orders"], 1),
-                "revenue_per_order": round(g["revenue"] / g["orders"]),
+                **({"spent_on_this_per_order": rupees(g["revenue"] / g["orders"])} if spend else {}),
             }
             for g in groups
         ]
@@ -233,15 +249,15 @@ def summary_for_ai(f: Filters) -> dict:
         "to": str(f.end),
         # Only the fact that a filter is set, never its text, so a crafted link cannot slip instructions in.
         "only_part_of_each_order": bool(f.chosen["category"] or f.chosen["item"]),
-        "totals": totals,
-        "same_length_period_before": f.previous(),
-        "months": months,
-        "hours_24h_clock": shares(f.by("hour(ordered_at)", "name")),
+        "totals": written(totals),
+        "same_length_period_before": previous and written(previous),
+        "months": [{**m, "average_revenue_per_day": rupees(m["average_revenue_per_day"])} for m in months],
+        "hours": shares([{**h, "name": f"{clock(h['name'])} to {clock(h['name'] + 1)}"} for h in f.by("hour(ordered_at)", "name")]),
         "outlets": shares(f.by("outlet")),
-        "categories": shares(f.by("category")),
+        "categories": shares(f.by("category"), spend=True),
         "order_types": shares(f.by("order_type")),
         "payments": shares(f.by("payment")),
-        "top_items": shares(f.by("item")[:15]),
+        "top_items": shares(f.by("item")[:15], spend=True),
     }
 
 
@@ -254,8 +270,8 @@ def ask_ai(summary: str) -> list[dict]:
             headers={"Authorization": f"Bearer {os.environ['GROQ_API_KEY']}"},
             json={
                 "model": "openai/gpt-oss-120b",
-                "reasoning_effort": "low",
-                # The free plan allows 8,000 tokens a minute, and the question takes about 3,000 of them.
+                "reasoning_effort": "medium",
+                # The free plan allows 8,000 tokens a minute, and the question takes up to 3,800 of them.
                 "max_completion_tokens": 3000,
                 "messages": [{"role": "system", "content": AI_PROMPT}, {"role": "user", "content": summary}],
                 "response_format": {
@@ -270,7 +286,7 @@ def ask_ai(summary: str) -> list[dict]:
     except httpx2.HTTPStatusError as error:
         logging.error("AI request refused: %s %s", error.response.status_code, error.response.text[:500])
         if error.response.status_code == 429:
-            raise HTTPException(503, "The AI service is busy or has reached its free limit. Please try again later.")
+            raise HTTPException(503, "The AI service is busy or has reached its free limit. Please try again in a minute.")
         raise HTTPException(502, "The AI service could not answer. Please try again later.")
     except httpx2.HTTPError as error:
         logging.error("AI service not reached: %s: %s", type(error).__name__, error)
@@ -290,7 +306,7 @@ def ai_insights(response: Response, f: Annotated[Filters, Depends()]) -> dict:
         raise HTTPException(503, "AI insights are not set up on this server.")
     if not f.totals()["line_items"]:
         raise HTTPException(422, "No sales match these filters.")
-    return {"insights": ask_ai(json.dumps(summary_for_ai(f)))}
+    return {"insights": ask_ai(json.dumps(summary_for_ai(f), ensure_ascii=False))}
 
 
 @app.get("/api/export.csv", dependencies=[Depends(require_sign_in)])
