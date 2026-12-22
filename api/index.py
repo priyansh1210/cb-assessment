@@ -48,18 +48,18 @@ def rows(sql: str, params: list) -> list[dict]:
 class Filters:
     def __init__(
         self,
-        start: date = FIRST_DAY,
-        end: date = LAST_DAY,
+        start: date | None = None,
+        end: date | None = None,
         outlet: Annotated[list[str], Query()] = [],
         category: Annotated[list[str], Query()] = [],
         item: Annotated[list[str], Query()] = [],
         order_type: Annotated[list[str], Query()] = [],
         payment: Annotated[list[str], Query()] = [],
     ):
-        if start > end:
+        if start and end and start > end:
             raise HTTPException(422, "start must not be after end")
         # Clamping also bounds the size of the daily series.
-        self.start, self.end = max(start, FIRST_DAY), min(end, LAST_DAY)
+        self.start, self.end = max(start or FIRST_DAY, FIRST_DAY), min(end or LAST_DAY, LAST_DAY)
         self.chosen = {"outlet": outlet, "category": category, "item": item, "order_type": order_type, "payment": payment}
 
     def where(self, start: date | None = None, end: date | None = None) -> tuple[str, list]:
@@ -271,9 +271,14 @@ def ask_ai(summary: str) -> list[dict]:
             json={
                 "model": "openai/gpt-oss-120b",
                 "reasoning_effort": "medium",
-                # The free plan allows 8,000 tokens a minute, and the question takes up to 3,800 of them.
+                # The free plan allows 8,000 tokens a minute, and the question takes up to 3,600 of them.
                 "max_completion_tokens": 3000,
-                "messages": [{"role": "system", "content": AI_PROMPT}, {"role": "user", "content": summary}],
+                "messages": [
+                    {"role": "system", "content": AI_PROMPT},
+                    {"role": "user", "content": summary},
+                    # Without a last instruction the model sometimes repeats the data instead of answering.
+                    {"role": "user", "content": "Write the three findings now. Do not repeat the data."},
+                ],
                 "response_format": {
                     "type": "json_schema",
                     "json_schema": {"name": "insights", "strict": True, "schema": Insights.model_json_schema()},
@@ -287,7 +292,7 @@ def ask_ai(summary: str) -> list[dict]:
         logging.error("AI request refused: %s %s", error.response.status_code, error.response.text[:500])
         if error.response.status_code == 429:
             raise HTTPException(503, "The AI service is busy or has reached its free limit. Please try again in a minute.")
-        raise HTTPException(502, "The AI service could not answer. Please try again later.")
+        raise HTTPException(502, "The AI service could not answer. Please try again in a minute.")
     except httpx2.HTTPError as error:
         logging.error("AI service not reached: %s: %s", type(error).__name__, error)
         raise HTTPException(502, "The AI service could not be reached. Please try again later.")

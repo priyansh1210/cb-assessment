@@ -138,6 +138,11 @@ def test_unknown_or_hostile_values_match_nothing(value):
     assert get()["totals"]["line_items"] == 300000
 
 
+def test_one_date_outside_the_data_finds_nothing():
+    for outside in ({"start": "2027-01-01"}, {"end": "2020-01-01"}):
+        assert get(**outside)["totals"]["line_items"] == 0
+
+
 def test_filter_options():
     data = client.get("/api/filters").json()
     assert (data["start"], data["end"]) == (str(FIRST), str(LAST))
@@ -153,6 +158,7 @@ def test_export_contains_exactly_the_filtered_rows():
     response = client.get("/api/export.csv", params={"start": "2026-01-01", "end": "2026-01-31", "outlet": "MG Road"})
     assert 'filename="burger-town_2026-01-01_2026-01-31.csv"' in response.headers["content-disposition"]
     exported = list(csv.DictReader(io.StringIO(response.text)))
+    assert [r["ordered_at"] for r in exported] == sorted(r["ordered_at"] for r in exported)
     expected = pick(date(2026, 1, 1), date(2026, 1, 31), outlet=["MG Road"])
     assert sorted((int(r["order_id"]), r["item"], float(r["revenue"])) for r in exported) == sorted(
         (r[0], r[4], r[7] * r[8]) for r in expected

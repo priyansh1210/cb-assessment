@@ -84,6 +84,7 @@ def test_sign_in_and_out(visitor):
     assert state()["signed_in"] is False
     visitor.post("/api/session", json={"password": PASSWORD})
     assert state()["signed_in"] is True
+    assert visitor.get("/api/session").headers["cache-control"] == "private, no-store"
     visitor.delete("/api/session")
     assert state()["signed_in"] is False
 
@@ -137,6 +138,12 @@ def test_the_ai_gets_correct_totals_and_no_raw_rows_or_link_text(member, ai):
     assert data["only_part_of_each_order"] is True
     assert [(o["name"], o["revenue_share_percent"]) for o in data["outlets"]] == [("MG Road", 100.0)]
     assert sum(t["revenue_share_percent"] for t in data["order_types"]) == pytest.approx(100, abs=0.2)
+    assert [t["order_share_percent"] for t in data["order_types"]] == [
+        round(100 * t["orders"] / shown["totals"]["orders"], 1) for t in shown["order_types"]
+    ]
+    # Spend per order is only meaningful for what was ordered. Elsewhere its tiny differences mislead the AI.
+    assert {k for k, v in data.items() if isinstance(v, list) and "spent_on_this_per_order" in v[0]} == {"categories", "top_items"}
+    assert "₹" in text  # not an escape code, which would use up the token limit
     [month] = data["months"]
     assert (month["month"], month["days"]) == ("2026-01", 31)
     assert month["average_revenue_per_day"] == f"₹{shown['totals']['revenue'] / 31:,.0f}"
@@ -147,6 +154,12 @@ def test_the_ai_gets_correct_totals_and_no_raw_rows_or_link_text(member, ai):
 @pytest.mark.parametrize("amount, text", [(0, "₹0"), (628.9, "₹629"), (99_999, "₹99,999"), (100_000, "₹1.0 lakh"), (7_345_537, "₹73.5 lakh"), (69_480_952, "₹6.95 crore")])
 def test_amounts_are_written_like_on_the_page(amount, text):
     assert index.rupees(amount) == text
+
+
+@pytest.mark.parametrize("query, partial", [("category=Burgers", True), ("item=Coke", True), ("outlet=MG Road", False), ("", False)])
+def test_the_ai_knows_when_it_sees_only_part_of_each_order(member, ai, query, partial):
+    member.post(f"/api/insights?{query}")
+    assert json.loads(ai.requests[0]["json"]["messages"][1]["content"])["only_part_of_each_order"] is partial
 
 
 def test_the_same_view_is_only_asked_once(member, ai):
@@ -206,5 +219,6 @@ def test_the_request_follows_the_rules_of_the_ai_service(member, ai):
     schema = body["response_format"]["json_schema"]["schema"]
     for part in (schema, *schema["$defs"].values()):
         assert part["additionalProperties"] is False and part["required"] == list(part["properties"])
+    assert body["messages"][-1]["content"].startswith("Write the three findings")
     # 8,000 tokens a minute on the free plan, counted at a careful 2.5 characters each.
     assert sum(len(m["content"]) for m in body["messages"]) / 2.5 + body["max_completion_tokens"] < 8000
