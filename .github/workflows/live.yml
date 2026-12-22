@@ -1,0 +1,27 @@
+name: Test live site
+
+# Vercel reports each finished deployment to GitHub, which starts this check of the public URL.
+on:
+  deployment_status:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    if: >-
+      vars.LIVE_URL != '' && (github.event_name == 'workflow_dispatch' ||
+      (github.event.deployment_status.state == 'success' && startsWith(github.event.deployment_status.environment, 'Production')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run test:e2e
+        env:
+          BASE_URL: ${{ vars.LIVE_URL }}

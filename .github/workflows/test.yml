@@ -1,0 +1,40 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Only for the throwaway server in this job.
+      DASHBOARD_PASSWORD: ci-only-password
+      SESSION_SECRET: ci-only-secret-ci-only-secret-ci-only
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: pip install -r requirements-dev.txt
+      - run: npm ci
+      - run: python -m pytest -q
+      - run: npm test
+      - run: npm run build
+      - name: Test in a real browser
+        run: |
+          python -m uvicorn api.index:app --port 8000 &
+          npm run preview -- --port 4173 --host 127.0.0.1 &
+          timeout 60 sh -c 'until curl -sf http://127.0.0.1:4173/api/filters > /dev/null; do sleep 1; done'
+          npm run test:e2e
