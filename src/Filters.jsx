@@ -83,6 +83,8 @@ function DateField({ label, value, min, max, onCommit }) {
 
 function MultiSelect({ label, options, chosen, onChange }) {
   const box = useRef(null);
+  const [search, setSearch] = useState("");
+  const shown = options.filter((option) => option.toLowerCase().includes(search.trim().toLowerCase()));
   useEffect(() => {
     const close = (e) => {
       const escaped = e.type === "keydown" && e.key === "Escape" && box.current.open;
@@ -102,10 +104,22 @@ function MultiSelect({ label, options, chosen, onChange }) {
     <div className="field">
       <span aria-hidden="true">{label}</span>
       <details ref={box} name="filter">
-        <summary aria-label={`${label}: ${summary}`}>{summary}</summary>
+        <summary aria-label={`${label}: ${summary}`}>
+          <span>{summary}</span>
+        </summary>
         <fieldset>
           <legend className="sr-only">{label}</legend>
-          {options.map((option) => (
+          {options.length > 10 && (
+            <input
+              type="search"
+              placeholder={`Search ${options.length} options`}
+              aria-label={`Search ${label.toLowerCase()} options`}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          )}
+          {shown.length === 0 && <p>Nothing matches “{search}”.</p>}
+          {shown.map((option) => (
             <label key={option}>
               <input
                 type="checkbox"

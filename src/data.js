@@ -1,6 +1,6 @@
 // Pure helpers: formatting, filter <-> URL conversion and the calculations done in the browser.
 
-export const DIMENSIONS = { outlet: "Outlet", category: "Category", order_type: "Order type", payment: "Payment" };
+export const DIMENSIONS = { outlet: "Outlet", category: "Category", item: "Item", order_type: "Order type", payment: "Payment" };
 
 const number = new Intl.NumberFormat("en-IN");
 const rupees = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
@@ -27,7 +27,7 @@ export const daysBetween = (start, end) => Math.round((utc(end) - utc(start)) / 
 export const formatHour = (h) => `${h % 12 || 12} ${h < 12 || h === 24 ? "am" : "pm"}`;
 
 // The query string is the single source of truth: it is the page URL, the API request and the cache key.
-export const NO_FILTERS = { start: "", end: "", outlet: [], category: [], order_type: [], payment: [] };
+export const NO_FILTERS = { start: "", end: "", outlet: [], category: [], item: [], order_type: [], payment: [] };
 
 export function parseFilters(search) {
   const params = new URLSearchParams(search);

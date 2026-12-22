@@ -115,7 +115,7 @@ const table = (label, rows, total) => ({
   rows: rows.map((r) => [r.name, money(r.revenue), percent(r.revenue, total), count(r.orders), count(r.units)]),
 });
 
-export function Ranking({ title, note, label, data, total, limit = data.length, labelWidth = 120 }) {
+export function Ranking({ title, note, label, data, total, limit = data.length, labelWidth = 120, onSelect }) {
   const shown = data.slice(0, limit);
   return (
     <Card title={title} note={note} {...table(label, data, total)}>
@@ -124,7 +124,15 @@ export function Ranking({ title, note, label, data, total, limit = data.length, 
           <XAxis type="number" hide domain={[0, "dataMax"]} />
           <YAxis type="category" dataKey="name" width={labelWidth} interval={0} {...AXIS} />
           <Tooltip cursor={{ fill: "var(--hover)" }} content={<Tip title={(r) => r.name} lines={details(total)} />} />
-          <Bar dataKey="revenue" fill={BLUE} maxBarSize={18} radius={[0, 4, 4, 0]} isAnimationActive={false}>
+          <Bar
+            dataKey="revenue"
+            fill={BLUE}
+            maxBarSize={18}
+            radius={[0, 4, 4, 0]}
+            isAnimationActive={false}
+            cursor="pointer"
+            onClick={(bar) => onSelect(bar.payload.name)}
+          >
             <LabelList dataKey="revenue" position="right" formatter={compactMoney} fill="var(--ink)" fontSize={12} />
           </Bar>
         </BarChart>
@@ -164,7 +172,7 @@ export function Hours({ data, total }) {
 }
 
 // allTypes fixes each type's colour, so filtering one out never recolours the others.
-export function OrderTypes({ data, total, allTypes }) {
+export function OrderTypes({ data, total, allTypes, onSelect }) {
   const colour = (name) => `var(--series-${allTypes.indexOf(name) + 1})`;
   return (
     <Card title="Order type" note="Share of revenue" {...table("Order type", data, total)}>
@@ -181,6 +189,8 @@ export function OrderTypes({ data, total, allTypes }) {
               endAngle={-270}
               stroke="var(--surface)"
               strokeWidth={data.length > 1 ? 2 : 0}
+              cursor="pointer"
+              onClick={(slice) => onSelect(slice.name)}
               isAnimationActive={false}
             >
               {data.map((r) => <Cell key={r.name} fill={colour(r.name)} />)}

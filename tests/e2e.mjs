@@ -6,6 +6,8 @@ import { readFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
 
 const BASE = (process.env.BASE_URL ?? "http://127.0.0.1:4173").replace(/\/$/, "");
+// Without a password the sign-in checks are skipped, so the public parts can still be tested.
+const PASSWORD = process.env.DASHBOARD_PASSWORD;
 const browser = await chromium.launch({ channel: "chrome" });
 
 const tile = (page, label) => page.locator(".tile", { hasText: label }).locator("strong").innerText();
@@ -108,15 +110,88 @@ const checks = {
     assert.match(await page.locator(".tip").last().innerText(), /revenue \(\d+%\)[\s\S]*orders[\s\S]*units/);
   },
 
-  "the export contains the filtered rows": async (page) => {
+  "clicking a bar or a slice filters, and clicking again undoes it": async (page) => {
+    await open(page);
+    const bar = (title) => page.getByRole("region", { name: title }).locator(".recharts-bar-rectangle").first();
+    await bar("Outlets").click();
+    await settled(page);
+    assert.equal(query(page), "?outlet=Koramangala");
+    await bar("Top items").click();
+    await settled(page);
+    assert.equal(query(page), "?outlet=Koramangala&item=Family Feast Combo");
+    assert.equal(await page.getByText("Selected items per order").count(), 1);
+    await bar("Outlets").click();
+    await settled(page);
+    assert.equal(query(page), "?item=Family Feast Combo");
+    // On the ring itself, just right of the top. The middle of a slice's bounding box can fall in the hole.
+    const { width } = await page.locator(".donut svg.recharts-surface").boundingBox();
+    await page.locator(".donut svg.recharts-surface").click({ position: { x: width / 2 + 12, y: 18 } });
+    await settled(page);
+    assert.match(query(page), /order_type=/);
+  },
+
+  "items can be searched": async (page) => {
+    await open(page);
+    await page.getByLabel(/^Item:/).click();
+    await page.getByLabel("Search item options").fill("  FRIES ");
+    assert.equal(await page.locator("details[open] input[type=checkbox]").count(), 4);
+    await page.getByRole("checkbox", { name: "Peri Peri Fries" }).click();
+    await page.getByLabel("Search item options").fill("pizza");
+    await page.getByText("Nothing matches “pizza”.").waitFor();
+    await settled(page);
+    assert.equal(query(page), "?item=Peri Peri Fries");
+  },
+
+  "Claude's suggestions belong to one view, and failures are explained": async (page) => {
+    // Claude and the session are replaced here, so this check is free and works everywhere.
+    let answer = { status: 502, json: { detail: "Claude could not be reached. Please try again later." } };
+    await page.route("**/api/session", (route) => route.fulfill({ json: { signed_in: true, sign_in_enabled: true, ai_enabled: true } }));
+    await page.route("**/api/insights*", (route) => route.fulfill(answer));
+    await open(page);
+    const ask = page.getByRole("button", { name: "Ask Claude for suggestions" });
+    await ask.click();
+    await page.getByText("Claude could not be reached").waitFor();
+    const insight = (n) => ({ title: `Finding ${n}`, detail: "<b>not bold</b>", action: "Do this" });
+    answer = { json: { insights: [insight(1), insight(2), insight(3)] } };
+    await ask.click();
+    await page.getByText("Finding 3").waitFor();
+    assert.equal(await page.getByText("<b>not bold</b>").count(), 3);
+    await page.getByLabel("Period").selectOption("7");
+    await settled(page);
+    assert.equal(await page.getByText("Finding 1").count(), 0);
+    await page.getByLabel("Period").selectOption("all");
+    await page.getByText("Finding 1").waitFor();
+  },
+
+  "the export contains the filtered rows": PASSWORD && (async (page) => {
     await open(page, "/?start=2026-06-16&outlet=MG+Road");
+    const button = page.getByRole("button", { name: "Export CSV" });
+    await button.click();
+    await page.getByLabel("Password").fill("wrong");
+    await page.keyboard.press("Enter");
+    await page.getByText("That password is not correct.").waitFor();
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    assert.deepEqual(violations.map((v) => v.id), []);
+    await page.keyboard.press("Escape");
+    assert.equal(await page.getByRole("dialog").count(), 0);
+    await button.click();
+    await page.getByLabel("Password").fill(PASSWORD);
     const records = Number((await tile(page, "Records")).replaceAll(",", ""));
-    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Export CSV" }).click()]);
+    const [download] = await Promise.all([page.waitForEvent("download"), page.keyboard.press("Enter")]);
     assert.equal(download.suggestedFilename(), "burger-town_2026-06-16_2026-06-16.csv");
     const lines = (await readFile(await download.path(), "utf8")).trim().split(/\r?\n/);
     assert.equal(lines.length - 1, records);
     assert.ok(lines.slice(1).every((line) => line.includes("MG Road") && line.includes("2026-06-16")));
-  },
+
+    // A session that ends while the page is open asks for the password again, then carries on.
+    await page.context().clearCookies();
+    await button.click();
+    await page.getByLabel("Password").fill(PASSWORD);
+    await Promise.all([page.waitForEvent("download"), page.keyboard.press("Enter")]);
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await page.getByRole("button", { name: "Sign out" }).waitFor({ state: "detached" });
+    assert.equal((await page.request.get(`${BASE}/api/export.csv`)).status(), 401);
+  }),
 
   "an empty result explains itself": async (page) => {
     await open(page, "/?order_type=Dine-In&payment=SwiggyPay");
@@ -158,26 +233,36 @@ const checks = {
     assert.match(await page.locator(".tile").first().innerText(), /vs previous 90 days/);
   },
 
-  "accessible and never wider than the screen": async (page) => {
-    for (const colorScheme of ["light", "dark"]) {
-      await page.emulateMedia({ colorScheme });
-      for (const width of [320, 375, 768, 1000, 1280, 1920]) {
-        await page.setViewportSize({ width, height: 900 });
-        await open(page, "/?start=2026-05-18&category=Burgers");
-        const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-        assert.equal(extra, 0, `${extra}px too wide at ${width}px`);
-        if (width === 375 || width === 1280) {
-          const { violations } = await new AxeBuilder({ page }).analyze();
-          const found = violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`);
-          assert.deepEqual(found, [], `${colorScheme} ${width}px`);
-        }
+  ...Object.fromEntries(["light", "dark"].map((colorScheme) => [`accessible and nothing overflows (${colorScheme})`, async (page) => {
+    // The fullest header and filter row: signed in, with long names selected.
+    await page.route("**/api/session", (route) => route.fulfill({ json: { signed_in: true, sign_in_enabled: true, ai_enabled: true } }));
+    await page.emulateMedia({ colorScheme });
+    await open(page, "/?start=2026-05-18&payment=Cash%2FCard%2FCoupon&item=Burger+%2B+Fries+%2B+Coke+Combo");
+    for (const width of [320, 375, 768, 1000, 1280, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.waitForTimeout(150);
+      const problems = await page.evaluate(() => {
+        const screen = document.documentElement.clientWidth;
+        const controls = [...document.querySelectorAll(".top button, .filters > *, .filters summary, .filters select, .filters input[type=date]")];
+        const box = (e) => e.getBoundingClientRect();
+        const overlap = (a, b) => box(a).left < box(b).right - 1 && box(b).left < box(a).right - 1 && box(a).top < box(b).bottom - 1 && box(b).top < box(a).bottom - 1;
+        return [
+          ...(document.documentElement.scrollWidth > screen ? [`page is ${document.documentElement.scrollWidth}px wide`] : []),
+          ...controls.filter((e) => box(e).right > screen).map((e) => `off screen: ${e.textContent.slice(0, 20)}`),
+          ...controls.flatMap((a, i) => controls.slice(i + 1).filter((b) => !a.contains(b) && overlap(a, b)).map((b) => `overlap: ${a.textContent.slice(0, 20)} / ${b.textContent.slice(0, 20)}`)),
+        ];
+      });
+      assert.deepEqual(problems, [], `at ${width}px`);
+      if (width === 375 || width === 1280) {
+        const { violations } = await new AxeBuilder({ page }).analyze();
+        assert.deepEqual(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`), [], `at ${width}px`);
       }
     }
-  },
+  }])),
 };
 
 const results = await Promise.all(
-  Object.entries(checks).map(async ([name, check]) => {
+  Object.entries(checks).filter(([name, check]) => check || console.log(`- skipped, no password: ${name}`)).map(async ([name, check]) => {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const page = await context.newPage();
     page.setDefaultTimeout(15_000);
