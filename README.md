@@ -84,8 +84,8 @@ The finished API answers in about 130 ms without filters and 70 to 95 ms with th
 You need Python 3.12 or newer and Node.js 22 or newer. The database is included, so the Excel file is optional.
 
 ```bash
-git clone https://github.com/priyansh1210/burger-town-dashboard.git
-cd burger-town-dashboard
+git clone https://github.com/priyansh1210/cb-assessment.git
+cd cb-assessment
 
 python -m venv .venv
 source .venv/bin/activate        # Windows PowerShell: .venv\Scripts\Activate.ps1
