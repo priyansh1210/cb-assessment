@@ -2,6 +2,7 @@
 
 import csv
 import io
+import os
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
@@ -11,7 +12,10 @@ from fastapi.testclient import TestClient
 
 from api.index import app, db
 
+# The export needs a session, so most tests use a signed-in client.
+os.environ.update(DASHBOARD_PASSWORD="correct horse battery", SESSION_SECRET="s" * 32, ANTHROPIC_API_KEY="test-key")
 client = TestClient(app)
+assert client.post("/api/session", json={"password": "correct horse battery"}).status_code == 204
 SALES = db.execute(
     "select order_id, ordered_at, outlet, category, item, order_type, payment, price::double, quantity from sales"
 ).fetchall()
@@ -67,6 +71,9 @@ def test_full_dataset_matches_the_source_file():
         {"category": ["Extras"], "payment": ["Dineout"]},
         {"start": date(2026, 1, 1), "end": date(2026, 1, 31)},
         {"start": date(2026, 2, 28), "end": date(2026, 2, 28), "outlet": ["Whitefield"], "category": ["Desserts"]},
+        {"item": ["Coke", "Dip - Mayo"]},
+        {"category": ["Drinks"], "item": ["Coke", "Coleslaw"]},
+        {"item": ["Dip - Mayo"]},  # sold, but free
         {"order_type": ["Dine-In"], "payment": ["SwiggyPay"]},  # never happens in the data
     ],
     ids=str,
@@ -134,11 +141,11 @@ def test_unknown_or_hostile_values_match_nothing(value):
 def test_filter_options():
     data = client.get("/api/filters").json()
     assert (data["start"], data["end"]) == (str(FIRST), str(LAST))
-    assert data["options"] == {k: sorted({r[COLUMN[k]] for r in SALES}) for k in ("outlet", "category", "order_type", "payment")}
+    assert data["options"] == {k: sorted({r[COLUMN[k]] for r in SALES}) for k in COLUMN}
 
 
-@pytest.mark.parametrize("path", ["/api/filters", "/api/dashboard", "/api/export.csv?start=2026-06-16"])
-def test_successful_responses_are_cacheable(path):
+@pytest.mark.parametrize("path", ["/api/filters", "/api/dashboard"])
+def test_public_responses_are_cacheable(path):
     assert "s-maxage" in client.get(path).headers["cache-control"]
 
 
