@@ -118,7 +118,7 @@ def test_both_ends_of_the_date_range_are_included():
 def test_dates_outside_the_data_are_clamped():
     wide = get(start="0001-01-01", end="9999-12-31")
     assert (wide["start"], wide["end"], len(wide["daily"])) == ("2025-06-17", "2026-06-16", 365)
-    for start, end in [("2026-06-17", "2026-06-17"), ("2030-01-01", "2030-02-01"), ("2020-01-01", "2020-02-01")]:
+    for start, end in [("2026-06-17", "2026-06-17"), ("2030-01-01", "2030-02-01"), ("2020-01-01", "2020-02-01"), ("9999-12-31", "9999-12-31")]:
         data = get(start=start, end=end)
         assert data["totals"] == {"revenue": 0, "orders": 0, "units": 0, "line_items": 0}
         assert (data["daily"], data["previous"]) == ([], None)

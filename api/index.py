@@ -80,10 +80,10 @@ class Filters:
 
     def previous(self) -> dict | None:
         """The period of equal length just before, only if the data fully covers it."""
-        before = self.start - timedelta(days=(self.end - self.start).days + 1)
-        if not FIRST_DAY <= before < self.start:
+        days = (self.end - self.start).days + 1
+        if not 1 <= days <= (self.start - FIRST_DAY).days:
             return None
-        where, params = self.where(before, self.start - timedelta(days=1))
+        where, params = self.where(self.start - timedelta(days=days), self.start - timedelta(days=1))
         return rows(f"select {METRICS} from sales {where}", params)[0]
 
 
@@ -205,6 +205,7 @@ Give the three findings most useful for running the business, most important fir
 
 def summary_for_ai(f: Filters) -> dict:
     totals = f.totals()
+    where, params = f.where()
 
     def shares(groups: list[dict]) -> list[dict]:
         return [
@@ -220,9 +221,9 @@ def summary_for_ai(f: Filters) -> dict:
         ]
 
     months = rows(
-        """select strftime(day, '%Y-%m') as month, count(*) as days, round(avg(revenue)) as average_revenue_per_day
-           from (select ordered_at::date as day, sum(revenue)::double as revenue from sales {} group by 1) group by 1 order by 1""".format(f.where()[0]),
-        f.where()[1],
+        f"""select strftime(day, '%Y-%m') as month, count(*) as days, round(avg(revenue)) as average_revenue_per_day
+           from (select ordered_at::date as day, sum(revenue)::double as revenue from sales {where} group by 1) group by 1 order by 1""",
+        params,
     )
     return {
         "from": str(f.start),
