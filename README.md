@@ -4,7 +4,7 @@
 
 **One year of restaurant sales, 300,000 rows, answered in a fraction of a second.**
 
-[![Tests](https://github.com/priyansh1210/cb-assessment/actions/workflows/test.yml/badge.svg)](https://github.com/priyansh1210/cb-assessment/actions/workflows/test.yml) ![React 19](https://img.shields.io/badge/React-19-265238) ![FastAPI](https://img.shields.io/badge/FastAPI-Python-265238) ![DuckDB](https://img.shields.io/badge/DuckDB-4.5_MB-e8a200) ![Vercel](https://img.shields.io/badge/Hosting-Vercel-d01b28)
+![React 19](https://img.shields.io/badge/React-19-265238) ![FastAPI](https://img.shields.io/badge/FastAPI-Python-265238) ![DuckDB](https://img.shields.io/badge/DuckDB-4.5_MB-e8a200) ![Vercel](https://img.shields.io/badge/Hosting-Vercel-d01b28)
 
 ### 🚀 [Open the live dashboard](https://cb-assessment-three.vercel.app/)
 
@@ -269,8 +269,6 @@ npm run dev                      # open http://localhost:5173
 The API documentation is at `http://localhost:8000/api/docs`.
 
 ## Tests
-
-[![Tests](https://github.com/priyansh1210/cb-assessment/actions/workflows/test.yml/badge.svg)](https://github.com/priyansh1210/cb-assessment/actions/workflows/test.yml)
 
 128 automated tests run on every push: 92 for the data and API, 8 for the calculations in the browser, and 28 in a real browser.
 
