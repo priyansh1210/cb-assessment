@@ -8,7 +8,7 @@
 
 **Live app:** _link added after the first deployment_
 
-[Try it](#try-it) · [Features](#features) · [How it works](#how-it-works) · [Why DuckDB](#why-a-database-and-why-duckdb) · [Trade-offs](#trade-offs) · [Run it](#run-it-locally) · [Tests](#tests) · [Deploy](#deploy)
+[Try it](#try-it) · [Features](#features) · [Screenshots](#screenshots) · [How it works](#how-it-works) · [Why DuckDB](#why-a-database-and-why-duckdb) · [Trade-offs](#trade-offs) · [Run it](#run-it-locally) · [Tests](#tests) · [Deploy](#deploy)
 
 <img src="docs/dashboard.png" alt="The dashboard with filters, five key figures and the main findings" width="900">
 
@@ -64,17 +64,41 @@ This is my submission for a Software Developer Intern technical assessment.
 | 🤖 **AI suggestions** | Three findings with a next step each, written from the totals on screen, after signing in |
 | 📱 **Any device** | Works on phones, in dark mode and with a keyboard. Animations are off for people whose device asks for reduced motion |
 
-<table>
-  <tr>
-    <td width="72%"><img src="docs/charts.png" alt="Revenue by outlet, order type and payment"></td>
-    <td width="28%" rowspan="2"><img src="docs/phone.png" alt="The dashboard on a phone"></td>
-  </tr>
-  <tr>
-    <td><img src="docs/dark.png" alt="Revenue trend and orders by hour in dark mode"></td>
-  </tr>
-</table>
+## Screenshots
+
+**When the kitchen gets busy:** revenue over the year and orders by hour
+
+<img src="docs/trends.png" alt="Revenue trend line and orders by hour columns">
+
+**Where the orders come from:** outlets, order types and payments
+
+<img src="docs/outlets.png" alt="Revenue by outlet, order type and payment">
+
+**What people are really eating:** categories and the ten items that earn the most
+
+<img src="docs/menu.png" alt="Revenue by category and the top ten items">
+
+**Filtered view:** one outlet over the last 30 days, compared with the 30 days before
+
+<img src="docs/filtered.png" alt="Key figures for Koramangala with changes from the previous 30 days">
+
+**AI suggestions:** three findings, each with a next step
 
 <img src="docs/ai.png" alt="Three AI suggestions below the calculated findings">
+
+**Dark mode:** follows the device's setting
+
+<img src="docs/dark.png" alt="The trend, hour, outlet, order type and payment charts in dark mode">
+
+**On a phone**
+
+<table>
+  <tr valign="top">
+    <td width="33%"><img src="docs/phone-top.png" alt="Filters and key figures on a phone"></td>
+    <td width="33%"><img src="docs/phone-trends.png" alt="Revenue trend and orders by hour on a phone"></td>
+    <td width="33%"><img src="docs/phone-outlets.png" alt="Outlets and order types on a phone"></td>
+  </tr>
+</table>
 
 ## Tech stack
 
