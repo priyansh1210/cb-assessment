@@ -1,0 +1,122 @@
+import { useEffect, useRef, useState } from "react";
+import { DIMENSIONS, NO_FILTERS, addDays, toQuery } from "./data.js";
+
+const PRESETS = [7, 30, 90];
+
+export default function Filters({ filters, meta, onChange }) {
+  const start = filters.start || meta.start;
+  const end = filters.end || meta.end;
+  const set = (change) => onChange({ ...filters, ...change });
+  // The full range is stored as "no dates", so the same view always has the same URL and cache entry.
+  const setDates = (from, to) => set({ start: from === meta.start ? "" : from, end: to === meta.end ? "" : to });
+
+  const preset =
+    start === meta.start && end === meta.end
+      ? "all"
+      : end === meta.end && PRESETS.find((days) => start === addDays(end, 1 - days));
+
+  return (
+    <section className="filters" aria-label="Filters">
+      <label>
+        <span>Period</span>
+        <select
+          value={preset || "custom"}
+          onChange={(e) =>
+            e.target.value === "all"
+              ? setDates(meta.start, meta.end)
+              : setDates(addDays(meta.end, 1 - Number(e.target.value)), meta.end)
+          }
+        >
+          <option value="all">All dates</option>
+          {PRESETS.map((days) => (
+            <option key={days} value={days}>
+              Last {days} days
+            </option>
+          ))}
+          <option value="custom" disabled hidden>
+            Custom
+          </option>
+        </select>
+      </label>
+      <DateField label="From" value={start} min={meta.start} max={end} onCommit={(day) => setDates(day, end)} />
+      <DateField label="To" value={end} min={start} max={meta.end} onCommit={(day) => setDates(start, day)} />
+      {Object.entries(DIMENSIONS).map(([key, label]) => (
+        <MultiSelect
+          key={key}
+          label={label}
+          options={meta.options[key]}
+          chosen={filters[key]}
+          onChange={(values) => set({ [key]: values })}
+        />
+      ))}
+      {toQuery(filters) && (
+        <button type="button" className="quiet" onClick={() => onChange(NO_FILTERS)}>
+          Clear filters
+        </button>
+      )}
+    </section>
+  );
+}
+
+// Keeps a draft while a date is being typed and applies it only once it is complete and in range.
+function DateField({ label, value, min, max, onCommit }) {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+  return (
+    <label>
+      <span>{label}</span>
+      <input
+        type="date"
+        required
+        value={draft}
+        min={min}
+        max={max}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          if (e.target.validity.valid) onCommit(e.target.value);
+        }}
+        onBlur={() => setDraft(value)}
+      />
+    </label>
+  );
+}
+
+function MultiSelect({ label, options, chosen, onChange }) {
+  const box = useRef(null);
+  useEffect(() => {
+    const close = (e) => {
+      const escaped = e.type === "keydown" && e.key === "Escape" && box.current.open;
+      if (escaped) box.current.querySelector("summary").focus();
+      if (escaped || (e.type === "pointerdown" && !box.current.contains(e.target))) box.current.open = false;
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, []);
+
+  const summary = chosen.length === 0 ? "All" : chosen.length === 1 ? chosen[0] : `${chosen.length} selected`;
+  return (
+    <div className="field">
+      <span aria-hidden="true">{label}</span>
+      <details ref={box} name="filter">
+        <summary aria-label={`${label}: ${summary}`}>{summary}</summary>
+        <fieldset>
+          <legend className="sr-only">{label}</legend>
+          {options.map((option) => (
+            <label key={option}>
+              <input
+                type="checkbox"
+                checked={chosen.includes(option)}
+                onChange={(e) => onChange(e.target.checked ? [...chosen, option] : chosen.filter((v) => v !== option))}
+              />
+              {option}
+            </label>
+          ))}
+        </fieldset>
+      </details>
+    </div>
+  );
+}
