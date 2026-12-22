@@ -56,7 +56,7 @@ The finished API answers in about 130 ms without filters and 70 to 95 ms with th
 |---|---|---|
 | Database file inside the repository | One deployment, nothing to connect to | New data needs a rebuild and a deployment. For live orders I would move to PostgreSQL or a hosted DuckDB |
 | All figures in one response | One round trip, consistent numbers | A filter change recalculates every chart |
-| Public dashboard, sign-in for export and AI | Anyone can review it, while raw rows and paid AI calls are protected | One shared password, no individual accounts |
+| Public dashboard, sign-in for export and AI | Anyone can review it without an account, and strangers cannot run up AI costs | One shared password, no individual accounts. The database file is in this public repository, so here the export sign-in shows the pattern rather than hiding the data. With private data, the file would live in private storage |
 | Signed cookie instead of stored sessions | No session database | A single session cannot be revoked. Changing `SESSION_SECRET` ends all of them |
 | Sign-in attempts are not rate limited | No shared storage needed | The password must be long and random |
 | AI gets totals, never rows or typed text | Low cost, private, and a crafted link cannot inject instructions | It can only comment on what the totals show |
