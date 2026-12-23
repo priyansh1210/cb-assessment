@@ -52,7 +52,7 @@ This is my submission for a Software Developer Intern technical assessment.
 - 🕗 **Evenings matter most.** 7 pm to 10 pm brings in 36% of orders, with a second peak around lunch.
 - 🍟 **Combos earn more than their share.** They are 14% of the lines sold but 29% of revenue.
 - 📍 **Outlets differ by number of orders, not by spend.** Average order value is ₹625 to ₹632 everywhere.
-- 📈 **Sales are steady.** Days of the week differ by less than 3%, and there is no clear growth or decline over the year.
+- 📈 **Sales are steady.** Days of the week differ by less than 4%, and there is no clear growth or decline over the year.
 
 ## Features
 
@@ -110,7 +110,7 @@ This is my submission for a Software Developer Intern technical assessment.
 | Charts | Recharts 3 | Charts are React components, so filters and clicks connect easily |
 | API | Python, FastAPI | Checks the inputs and writes its own documentation |
 | Database | DuckDB | Built for totals over many rows, see [the comparison](#why-a-database-and-why-duckdb) |
-| AI | GPT-OSS 120B on Groq | Free, quick, and it keeps to a fixed answer format |
+| AI | GPT-OSS 120B on Groq, with GPT-OSS 20B as backup | Free, quick, and it keeps to a fixed answer format |
 | Hosting | Vercel, Mumbai region | Website, API and CDN in one place, close to the outlets |
 | Tests | pytest, Node's test runner, Playwright, axe, GitHub Actions | Cover the data, the API and the real page |
 
@@ -165,7 +165,7 @@ Reading the Excel file takes seconds, far too slow to do per request, so the dat
 
 | | File size | No filter | One outlet | One month |
 |---|---|---|---|---|
-| **DuckDB**, one thread | 3.4 MB | **263 ms** | **132 ms** | **59 ms** |
+| **DuckDB**, one thread | 4.5 MB | **263 ms** | **132 ms** | **59 ms** |
 | SQLite, indexed on date and outlet | 46.1 MB | 3,563 ms | 1,299 ms | 193 ms |
 
 DuckDB stores data by column, which suits totals over many rows. The file is small enough to ship with the code, so there is no database server to run, pay for or connect to. SQLite could be made faster with pre-calculated summary tables, but those cannot count distinct orders for every filter combination.
@@ -220,7 +220,7 @@ The filters are the same everywhere, for example `/api/dashboard?start=2026-05-0
 | Public dashboard, sign-in for export and AI | Anyone can view it without an account, and automated visitors cannot use up the free AI quota | One shared password, published here for reviewers, and no individual accounts. The database file is in this public repository, so here the export sign-in shows the pattern rather than hiding the data. With private data, the file would live in private storage |
 | Signed cookie instead of stored sessions | No session database | A single session cannot be revoked. Changing `SESSION_SECRET` ends all of them |
 | Sign-in attempts are not rate limited | No shared storage needed | A private password would have to be long and random |
-| AI runs on Groq's free plan (GPT-OSS 120B) | No cost, and the answer format is enforced | 100 requests a day and one or two a minute. Each server asks about the same view only once, and the page says so when the limit is reached |
+| AI runs on Groq's free plan (GPT-OSS 120B, then 20B when the first reaches its limit) | No cost, and the answer format is enforced | 100 requests a day and one or two a minute for each model. Each server asks about the same view only once, and the page says so when both limits are reached |
 | AI gets totals, never rows or typed text | Private, and a crafted link cannot inject instructions | It can only comment on what the totals show |
 | AI gets amounts already written out ("₹89.4 lakh") | It quotes figures instead of converting them, which caused mistakes | It can still word things badly, so the page asks readers to check the figures |
 
@@ -270,7 +270,7 @@ The API documentation is at `http://localhost:8000/api/docs`.
 
 ## Tests
 
-128 automated tests run on every push: 92 for the data and API, 8 for the calculations in the browser, and 28 in a real browser.
+129 automated tests run on every push: 93 for the data and API, 8 for the calculations in the browser, and 28 in a real browser.
 
 ```bash
 python -m pytest                 # data checks, API, sign-in, AI error handling
@@ -287,7 +287,7 @@ npm run test:e2e                 # real browser, needs Google Chrome
 
 1. Import the repository in [Vercel](https://vercel.com/new). `vercel.json` already contains the settings.
 2. Add the three settings from the table above as environment variables.
-3. In the GitHub repository, set the Actions variable `LIVE_URL` to the site's address to test it after each deployment.
+3. Put the address of your site in `.github/workflows/live.yml`, so that GitHub tests the right one after each deployment.
 
 Vercel then deploys every push to `main`, and GitHub tests the live site after each deployment.
 

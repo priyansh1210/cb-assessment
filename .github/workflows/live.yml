@@ -1,8 +1,8 @@
 name: Test live site
 
-# Vercel reports each finished deployment to GitHub, which starts this check of the public URL.
+# Vercel reports each finished deployment as a commit status, which starts this check of the public URL.
 on:
-  deployment_status:
+  status:
   workflow_dispatch:
 
 permissions:
@@ -11,8 +11,8 @@ permissions:
 jobs:
   live:
     if: >-
-      vars.LIVE_URL != '' && (github.event_name == 'workflow_dispatch' ||
-      (github.event.deployment_status.state == 'success' && startsWith(github.event.deployment_status.environment, 'Production')))
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.context == 'Vercel' && github.event.state == 'success' && contains(github.event.branches.*.name, 'main'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -24,4 +24,4 @@ jobs:
       - run: npm ci
       - run: npm run test:e2e
         env:
-          BASE_URL: ${{ vars.LIVE_URL }}
+          BASE_URL: https://cb-assessment-three.vercel.app

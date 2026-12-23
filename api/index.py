@@ -196,6 +196,8 @@ class Insights(BaseModel):
     insights: list[Insight]
 
 
+# Each model has its own free limit, so the second one steps in when the first is used up.
+AI_MODELS = ("openai/gpt-oss-120b", "openai/gpt-oss-20b")
 AI_PROMPT = """You advise the owner of a burger chain in Bengaluru. You get sales totals as JSON.
 Give the three findings most useful for running the business, most important first.
 - Quote amounts, percentages and times exactly as they are written in the data. Never add up, average or convert figures.
@@ -265,27 +267,30 @@ def summary_for_ai(f: Filters) -> dict:
 def ask_ai(summary: str) -> list[dict]:
     """Cached by its input, so the same view uses the free daily quota once per server. Failures are not cached."""
     try:
-        response = httpx2.post(
-            "https://api.groq.com/openai/v1/chat/completions",
-            headers={"Authorization": f"Bearer {os.environ['GROQ_API_KEY']}"},
-            json={
-                "model": "openai/gpt-oss-120b",
-                "reasoning_effort": "medium",
-                # The free plan allows 8,000 tokens a minute, and the question takes up to 3,600 of them.
-                "max_completion_tokens": 3000,
-                "messages": [
-                    {"role": "system", "content": AI_PROMPT},
-                    {"role": "user", "content": summary},
-                    # Without a last instruction the model sometimes repeats the data instead of answering.
-                    {"role": "user", "content": "Write the three findings now. Do not repeat the data."},
-                ],
-                "response_format": {
-                    "type": "json_schema",
-                    "json_schema": {"name": "insights", "strict": True, "schema": Insights.model_json_schema()},
+        for model in AI_MODELS:
+            response = httpx2.post(
+                "https://api.groq.com/openai/v1/chat/completions",
+                headers={"Authorization": f"Bearer {os.environ['GROQ_API_KEY']}"},
+                json={
+                    "model": model,
+                    "reasoning_effort": "medium",
+                    # The free plan allows 8,000 tokens a minute, and the question takes up to 3,600 of them.
+                    "max_completion_tokens": 3000,
+                    "messages": [
+                        {"role": "system", "content": AI_PROMPT},
+                        {"role": "user", "content": summary},
+                        # Without a last instruction the model sometimes repeats the data instead of answering.
+                        {"role": "user", "content": "Write the three findings now. Do not repeat the data."},
+                    ],
+                    "response_format": {
+                        "type": "json_schema",
+                        "json_schema": {"name": "insights", "strict": True, "schema": Insights.model_json_schema()},
+                    },
                 },
-            },
-            timeout=50,
-        )
+                timeout=50,
+            )
+            if response.status_code != 429:
+                break
         response.raise_for_status()
         insights = Insights.model_validate_json(response.json()["choices"][0]["message"]["content"]).insights
     except httpx2.HTTPStatusError as error:

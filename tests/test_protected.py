@@ -49,6 +49,8 @@ def ai(monkeypatch):
 
     def post(url, **request):
         fake.requests.append({"url": url, **request})
+        if isinstance(fake.answer, list):
+            return fake.answer.pop(0)
         if isinstance(fake.answer, Exception):
             raise fake.answer
         return fake.answer
@@ -196,6 +198,14 @@ def test_ai_failures_are_explained_and_can_be_retried(member, ai, answer, status
     assert "secret detail" not in response.text and "try again" in response.text
     ai.answer = working
     assert member.post("/api/insights").status_code == 200
+
+
+def test_a_second_model_answers_when_the_first_has_reached_its_limit(member, ai):
+    ai.answer = [reply("limit", 429), reply(GOOD)]
+    assert member.post("/api/insights").json() == GOOD
+    first, second = (request["json"] for request in ai.requests)
+    assert (first.pop("model"), second.pop("model")) == ("openai/gpt-oss-120b", "openai/gpt-oss-20b")
+    assert first == second
 
 
 def test_no_request_is_made_without_sales_or_a_key(member, ai, monkeypatch):
