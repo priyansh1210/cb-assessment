@@ -42,7 +42,7 @@ This is my submission for a Software Developer Intern technical assessment.
 | **Extra:** advanced filtering | Several values per filter, item search, filtering by clicking a chart, shareable links |
 | **Extra:** data export | CSV of the filtered rows |
 | **Extra:** authentication | Sign-in with a signed cookie, see [Security](#security) |
-| **Extra:** responsive design | Tested at six widths, from 320 to 1920 pixels |
+| **Extra:** responsive design | Tested at six widths, from 320 to 1920 pixels, and at seven emulated phone and tablet sizes |
 | **Extra:** AI insights | [AI suggestions](#ai-suggestions) |
 | **Extra:** caching | CDN, browser and AI answer caches |
 | **Extra:** infrastructure automation | Tests on every push, automatic deployment, and a check of the live site |
@@ -270,7 +270,7 @@ The API documentation is at `http://localhost:8000/api/docs`.
 
 ## Tests
 
-129 automated tests run on every push: 93 for the data and API, 8 for the calculations in the browser, and 28 in a real browser.
+130 automated tests run on every push: 93 for the data and API, 8 for the calculations in the browser, and 29 in a real browser.
 
 ```bash
 python -m pytest                 # data checks, API, sign-in, AI error handling

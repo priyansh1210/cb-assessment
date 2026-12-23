@@ -147,6 +147,31 @@ const checks = {
     }
   },
 
+  "phones and tablets never zoom out to fit something off screen": async () => {
+    // Only a phone-like browser with animations on widens the page for parts that wait outside it.
+    await Promise.all([[320, 568], [360, 800], [430, 932], [600, 960], [768, 1024], [844, 390], [1024, 768]].map(async ([width, height]) => {
+      const context = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true });
+      try {
+        const phone = await context.newPage();
+        await open(phone);
+        const widest = await phone.evaluate(async () => {
+          let max = innerWidth;
+          for (let y = 0; y < document.documentElement.scrollHeight; y += 300) {
+            scrollTo({ top: y, behavior: "instant" });
+            for (let frame = 0; frame < 8; frame++) {
+              await new Promise(requestAnimationFrame);
+              max = Math.max(max, innerWidth, document.documentElement.scrollWidth);
+            }
+          }
+          return max;
+        });
+        assert.equal(widest, width);
+      } finally {
+        await context.close();
+      }
+    }));
+  },
+
   "a new order type gets its own colour": async (page) => {
     await page.route("**/api/filters", async (route) => {
       const json = await (await route.fetch()).json();

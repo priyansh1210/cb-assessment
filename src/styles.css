@@ -247,11 +247,13 @@ dialog footer { display: flex; justify-content: end; gap: 8px; }
   .rise { transition: opacity 0.5s, transform 0.7s cubic-bezier(0.2, 1.2, 0.4, 1); }
   .rise:not(.seen) { opacity: 0; transform: translateY(46px); }
   .heading h2 > *, .heading .sticker { transition: opacity 0.5s, transform 0.7s var(--spring); }
+  /* No bounce and from the left: anything past the right edge makes phones zoom out and show an empty strip. */
+  .heading .sticker { transition-timing-function: ease-out; }
   .heading h2 > :nth-child(2) { transition-delay: 0.08s; }
   .heading h2 > .script { transition-delay: 0.25s; }
   .heading:not(.seen) h2 > * { opacity: 0; transform: translateX(-50px); }
   .heading:not(.seen) h2 > .script { transform: scale(1.8); }
-  .heading:not(.seen) .sticker { opacity: 0; transform: translateX(90px) rotate(120deg); }
+  .heading:not(.seen) .sticker { opacity: 0; transform: translateX(-90px) rotate(-120deg); }
 
   .seen .recharts-bar-rectangle path { transform-box: fill-box; transform-origin: left; animation: grow-x 0.7s cubic-bezier(0.2, 1, 0.3, 1) backwards; animation-delay: calc(0.15s + sibling-index() * 0.045s); }
   .seen.hours .recharts-bar-rectangle path { transform-origin: bottom; animation-name: grow-y; }
