@@ -147,7 +147,12 @@ const checks = {
     }
   },
 
-  "a new order type gets a visible colour": async (page) => {
+  "a new order type gets its own colour": async (page) => {
+    await page.route("**/api/filters", async (route) => {
+      const json = await (await route.fetch()).json();
+      json.options.order_type.push("Drive-through");
+      await route.fulfill({ json });
+    });
     await page.route("**/api/dashboard*", async (route) => {
       const json = await (await route.fetch()).json();
       json.order_types.push({ ...json.order_types[0], name: "Drive-through" });
@@ -156,7 +161,7 @@ const checks = {
     await open(page);
     const fills = await page.locator(".donut .recharts-pie-sector path").evaluateAll((all) => all.map((e) => getComputedStyle(e).fill));
     assert.equal(new Set(fills).size, 4);
-    assert.ok(!fills.includes("rgb(0, 0, 0)"), fills.join());
+    assert.ok(fills.includes("rgb(74, 58, 167)"), fills.join());
   },
 
   "a failed sign-out is reported and can be repeated": async (page) => {

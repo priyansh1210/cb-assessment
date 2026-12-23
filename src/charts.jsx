@@ -177,7 +177,7 @@ export function Hours({ data, total }) {
 
 // allTypes fixes each type's colour, so filtering one out never recolours the others.
 export function OrderTypes({ data, total, allTypes, onSelect }) {
-  // shortcut: three checked colours, any further type is grey; add colours when the data has a fourth.
+  // Four colours that colour-blind readers can tell apart. A fifth type would be grey, and still named in the list.
   const colour = (name) => `var(--series-${allTypes.indexOf(name) + 1}, var(--axis))`;
   return (
     <Card title="Order type" note="Share of revenue" {...table("Order type", data, total)}>

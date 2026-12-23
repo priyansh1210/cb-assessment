@@ -16,6 +16,7 @@
   --series-1: #d91e2b;
   --series-2: #e8a200;
   --series-3: #007fa8;
+  --series-4: #4a3aa7;
   --orders: #265238;
   --bad: #b51522;
   --spring: cubic-bezier(0.2, 1.5, 0.4, 1);
@@ -39,6 +40,7 @@
     --series-1: #e84a55;
     --series-2: #c78e14;
     --series-3: #1aa3a3;
+    --series-4: #8f6fd8;
     --orders: #7fc79b;
     --bad: #ff9a9f;
   }
